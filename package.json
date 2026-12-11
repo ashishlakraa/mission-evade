@@ -1,6 +1,6 @@
 {
   "name": "mission-evade",
-  "version": "0.6.0",
+  "version": "1.0.0",
   "description": "Top-down 3D stealth game: behavior-tree guards, A*, LLM + memory learning between runs",
   "directories": {
     "test": "tests"

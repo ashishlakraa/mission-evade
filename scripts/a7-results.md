@@ -5,6 +5,33 @@ Before/after numbers for the v1.0 polish (branch `a7-polish`). All bot and scena
 Setup: Windows 11, Node 20.20, Chromium 153 (Playwright), AMD Radeon 780M. Game served by `node scripts/serve.mjs 8123`.
 Scenario runs: `node scripts/playtest.mjs S1 S2` (S1 = first-timer who follows only on-screen text, S2 = rusher who always takes the shortest path).
 
+## Summary: Assignment 6 action items, before and after
+
+This table is the "Playtest resolution" for the final report. Players are simulated (programs written by the team).
+
+| Action item (from the A6 simulated pilot) | Change | Before | After | Met? |
+|---|---|---|---|---|
+| 1. Make level 5 easier | Level 5 eases its reinforcements further, gives 3 bonus decoys, and eases every guard on the level | Bot escape rate on level 5: 18% (200 missions); won with 3 lives 17 / 200 | 27%; won with 3 lives 38 / 200 | Yes (target about 25%) |
+| 2. Make level 1 gentler | Every guard on level 1 notices later (0.65 → 0.80 s) and sees one cell less (6 → 5) | First-timer (S1): caught in 3 of 3 runs on level 1 | Still caught in 3 of 3 (12 of 12 across four settings tried) | **No**: S1 walks into guard B's patrol; guard settings cannot fix it |
+| 3. First added guard further from the start | Reinforcement posts at least 8 cells from the start (was 5) | Rusher (S2) caught on level 2 after 2.9, 1.9, 2.5 s | 3.1, 3.1, 3.1 s (final run: 3.1, 3.2, 3.1 s) | Yes, but by a small margin |
+| 4. Ease off after quick or repeated catches | Under the fairness lock, the game eases one step itself if the learner eased nothing | Locked runs with nothing eased: LLM 58 of 63; local learner 98 of 530 | LLM 0 of 95; local learner 0 of 522 | Yes |
+| 5. Shorter wait between runs | 12 s game limit with local fallback (was 45 s); replies capped at 400 tokens | Up to 26 s in Assignment 6 | Median 1.5 s, slowest 6.1 s, none over 12 s (20 missions); a model that never answers is dropped after 12.0 s | Yes |
+| Known issue: a reload costs a life without warning | Browser "Leave this page?" prompt during a run only | No warning | Prompt while playing or paused; none on menu, result or mission end (Chromium and Firefox) | Yes |
+| Polish (item 8) | Dialogs open at the top; sound levels evened out | Phone sideways: result card and briefing titles cut off; cue peaks spread 27 dB | Titles visible; spread 17 dB | Yes |
+
+## Final check (branch `a7-polish`, commit after item 8)
+
+| Check | Result |
+|---|---|
+| `npm test` | 85 / 85 pass (74 at the baseline; 11 new) |
+| `node scripts/balance.mjs 100` | level 1 92%, level 2 69%, level 3 40%, level 4 30%, level 5 22%; won with 3 lives 16 / 100 (baseline: 93%, 74%, 48%, 25%, 17%; 10 / 100) |
+| `node scripts/balance.mjs 200` | level 1 92%, level 2 68%, level 3 42%, level 4 29%, level 5 27%; won with 3 lives 38 / 200 (after item 3, before items 1–2: 92%, 68%, 44%, 28%, 18%; 17 / 200) |
+| Scenarios S1–S5 in Chromium | 41 / 41 checks, 0 console errors |
+| FPS, Chrome, up to 6 guards (S3, levels 1–5) | 60 FPS on every level, 1% low 57 FPS. The laptop was on battery, so the display ran at 60 Hz (its maximum is 120) and the browser capped frames to that; Assignment 5's 120 FPS was measured at 120 Hz. |
+| Frame cost without the cap (6 guards, 600 frames, simulation + render + GPU finish) | baseline `9a3748f`: 2.34 / 1.80 ms mean (two runs); `a7-polish`: 1.95 / 2.13 ms; about 430–560 FPS uncapped either way, so no slowdown |
+
+Level 3 is lower than the 100-mission baseline (40–42% vs 48%). On the same 200 seeds before items 1–2 it was 44%, so the drop is 2 points, within the noise; the level 1 easing seems to cost level 3 about 2 points (see items 1–2).
+
 ## Step 0: baseline (master `9a3748f`, before any change)
 
 | Check | Command | Result |

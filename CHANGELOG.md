@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.0.0: Final release (Assignment 7)
+
+Changes since 0.6.0. No new features: these are the Assignment 6 action items, one known issue, bug fixes and polish. Every number below was measured; commands, settings and the full tables are in `scripts/a7-results.md`. The bot and scenario players are programs, not people.
+
+### Assignment 6 action items
+1. **Level 5 is easier.** Level 5 eases its reinforcements one step further than level 4, gives 3 bonus decoys (was 2), and now also eases every guard on the level (`allGuardsEase` in `LEVEL_TUNING`). Bot escape rate on level 5: 18% → 27% (200 missions); missions won with 3 lives: 17 → 38 of 200.
+2. **Level 1 is gentler.** Every guard on level 1 notices one step later (0.65 → 0.80 s) and sees one cell less (6 → 5). The scripted first-timer is still caught on level 1 in every run: it ignores the cones and walks into guard B's patrol, which guard settings cannot fix (see Known issues). The bot already escaped level 1 92% of the time, before and after.
+3. **The first added guard stands further from the start.** Reinforcements are posted at least 8 cells from the start (was 5). The rusher's level 2 catches go from 1.9–2.9 s to 3.1 s each; all four reinforcements still fit on the map.
+4. **The fairness lock always eases the guards off.** After a catch within 15 s, or 2 catches in a row, if no team value got easier the game eases one step itself (time to spot first, then vision range and the others). With the LLM learner, locked runs with nothing eased: 58 of 63 → 0 of 95 (20 bot missions each). With the local learner: 98 of 530 → 0 (100 missions). The run card says when this happens.
+5. **Shorter wait between runs.** The game waits at most 12 s for the AI model (was 45 s), then lets the local learner adapt the guards, and the run card says so in plain words. Replies are capped at 400 tokens (real replies are 195–324). In 20 bot missions as in the game: median wait 1.5 s, slowest 6.1 s, none over 12 s (Assignment 6: up to 26 s).
+
+### Known issue fixed
+- **Reloading during a run asks first.** Reloading or closing the page during a run costs a life; the browser's "Leave this page?" prompt now appears first, only while such a run is open (checked in Chromium and Firefox).
+
+### Polish and bug fixes
+- On a phone held sideways, the run result card and the briefing opened scrolled to the bottom, hiding the title. Dialogs now open at the top.
+- Sound levels evened out: cue peaks now span 17 dB instead of 27. The alert, chase heartbeat and end-of-run stingers are quieter; the decoy throw, suspicion and footsteps are louder.
+- The scenario playtest script used the old storage keys after the per-release storage prefix was added.
+
+### Tools and tests
+- 11 new tests, 85 in total (`tests/polish.test.mjs`).
+- `scripts/balance.mjs --llm --game` measures the LLM as the game uses it (time limit and fallback) and prints the wait; `--llm` also counts locked runs with nothing eased.
+- `scripts/a7-screens.mjs` checks 32 screens (8 screens at 4 sizes) for overlaps and cut-off text and measures every sound cue.
+
+### Performance
+- 60 FPS on every level in Chrome with up to 6 guards (1% low 57 FPS), measured with the laptop on battery, where the display runs at 60 Hz and the browser caps frames to that. Without the cap a frame takes about 2 ms (roughly 470–510 FPS); the 0.6.0 code takes the same.
+
+### Known issues
+- Level 5 is still the hardest level (bot: 27% escapes; level 4: 29%).
+- A first-time player who ignores the cones walks into guard B's patrol in the middle corridor on level 1. Changing that would need a different patrol route for guard B, which is a level design change.
+- On a phone held sideways, the developer view cannot be opened (its button is hidden to keep the top bar on one row).
+- `/admin` is hidden but has no login; the AI learner needs a Hugging Face token entered there.
+- Fonts come from Google Fonts; offline, the page falls back to system fonts.
+
 ## 0.6.0: Feature complete (Assignment 6)
 
 Changes since the beta (0.5.0, commit `6003bc4`). This is the feature freeze: from here on only polish, optimisation and bug fixes.
