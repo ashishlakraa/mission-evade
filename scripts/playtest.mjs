@@ -192,7 +192,13 @@ const scenarios = {
         await page.waitForTimeout(120);
       }
       const st = await state(page);
-      r.runs.push({ outcome: st.o || 'still exploring after 60 s', time: Math.round(st.t * 10) / 10, level: st.m.level, lives: st.m.lives, spotted: await page.evaluate(() => missionEvade.world.detections.length) });
+      r.runs.push({
+        outcome: st.o || 'still exploring after 60 s', time: Math.round(st.t * 10) / 10, level: st.m.level, lives: st.m.lives,
+        ...await page.evaluate(() => {
+          const w = missionEvade.world, p = w.player;
+          return { spotted: w.detections.length, caughtBy: w.caughtBy, at: [Math.floor(p.x), Math.floor(p.y)], events: w.log.slice(-5).map((e) => `${e.t}s ${e.text}`) };
+        }),
+      });
       if (st.s === 'PLAYING') { await page.keyboard.press('Escape'); break; }
       await page.waitForTimeout(300);
       if (run === 0) await shot(page, 'S1-run-end');

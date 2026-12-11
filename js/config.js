@@ -54,7 +54,8 @@ export const REINFORCE_RULES = {
 //   bonusDecoys:       extra decoys on top of the admin's number
 //   reinforcementEase: for the reinforcement guards only
 //   allGuardsEase:     for every guard on that level, base guards included
-// Levels 3-5 have 4-6 guards on a small map; level 5 also eases every guard (action item 1), because its
+// Level 1 is gentler for first-time players (Assignment 6 action item 2). Levels 3-5 have
+// 4-6 guards on a small map; level 5 also eases every guard (action item 1), because its
 // reinforcements were already near the bottom of their ranges.
 // Chosen with scripts/balance.mjs (200 bot missions; escape rate on level 5: 18% → 29%,
 // close to level 4's 28%; levels 3-4 unchanged). The bot rarely uses decoys, so the bonus
@@ -62,6 +63,7 @@ export const REINFORCE_RULES = {
 const LATE_EASE = { coneRange: -2, coneAngle: -2, noticeTime: 2, chaseSpeed: -1, giveUpTime: -2 };
 const LATE_EASE_5 = { coneRange: -3, coneAngle: -3, noticeTime: 3, chaseSpeed: -2, giveUpTime: -3 };
 export const LEVEL_TUNING = {
+  1: { allGuardsEase: { noticeTime: 1, coneRange: -1 } },
   3: { reinforcementEase: { coneRange: -2, noticeTime: 2 } },
   4: { bonusDecoys: 1, reinforcementEase: LATE_EASE },
   5: {

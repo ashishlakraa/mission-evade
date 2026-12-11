@@ -170,9 +170,22 @@ test('easing: only ever makes guards easier, stays in bounds, and chase stays be
   }
 });
 
+test('easing: level 1 eases every guard; level 2 does not', () => {
+  const at = (level) => {
+    const r = levelRules(level);
+    return makeWorld({ reinforcementEase: r.reinforcementEase, allGuardsEase: r.allGuardsEase });
+  };
+  for (const g of at(1).guards) {
+    assert.ok(g.params.noticeTime > DEFAULT_PARAMS.noticeTime, `${g.id} notices later on level 1`);
+    assert.ok(g.params.coneRange < DEFAULT_PARAMS.coneRange, `${g.id} sees less far on level 1`);
+  }
+  for (const g of at(2).guards) assert.deepEqual(g.params, DEFAULT_PARAMS, `${g.id} on level 2`);
+  assert.deepEqual(levelRules(2), { bonusDecoys: 0, reinforcementEase: {}, allGuardsEase: {} });
+});
+
 test('easing: never saved, so the learner keeps tuning the team values', () => {
   const team = { ...DEFAULT_PARAMS };
-  const r = levelRules(5);
+  const r = levelRules(1);
   const w = makeWorld({ params: team, allGuardsEase: r.allGuardsEase });
   assert.deepEqual(w.params, DEFAULT_PARAMS, 'the world keeps the unchanged team values');
   assert.deepEqual(team, DEFAULT_PARAMS, 'the memory object is not changed');

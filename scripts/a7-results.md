@@ -48,4 +48,58 @@ Tests: 75 / 75 (new: "every post is at least minFromStart from the start"; the e
 
 Balance after item 3 (`node scripts/balance.mjs 100`): level 1 93%, level 2 71%, level 3 47%, level 4 27%, level 5 16%; missions won with 3 lives 10 / 100. No real change from the baseline (74%, 48%, 25%, 17%).
 
+## Items 1 and 2: easier level 5, gentler level 1 (measured together)
+
+Bot numbers below use 200 missions (`node scripts/balance.mjs 200`), because 100 missions moved level 5 by ±3 points between runs of the same settings. Reference for the same 200 seeds after item 3, before items 1–2: level 1 92%, level 2 68%, level 3 44%, level 4 28%, level 5 18%; missions won with 3 lives 17 / 200.
+
+### Item 1: make level 5 easier
+
+Change: level 5 eases its reinforcements one step further than level 4 (`LATE_EASE_5`), gives 3 bonus decoys (was 2), and now also eases every guard on the level, base guards included (`allGuardsEase`).
+
+Why every guard: level 5's reinforcements were already near the bottom of their ranges (vision range at the 4-cell minimum, time to spot 0.95 s of a 1.0 s maximum), so more reinforcement easing was mostly clipped.
+
+Options tried (`node <scratch>/sweep.mjs`, same seeds as balance.mjs; 100 missions unless marked):
+
+| Level 5 setting | Level 5 escape rate | Missions won with 3 lives |
+|---|---|---|
+| Before (reinforcements `LATE_EASE`, 2 decoys) | 16% (200 missions: 18%) | 10 / 100 |
+| Reinforcements one more step, 3 decoys | 18% | 11 / 100 |
+| + every guard: time to spot +1 | 20% | 10 / 100 |
+| + every guard: time to spot +1, vision range −1 | 21% | 11 / 100 |
+| + every guard: time to spot +2, range −2, angle −1, give-up −1 | 21% | 12 / 100 |
+| **+ every guard: time to spot +3, range −2, angle −2, give-up −2, chase −1, patrol −1 (chosen)** | **25% (200 missions: 29%)** | 16 / 100 |
+| same, patrol −2 | 200 missions: 37% (easier than level 4's 28%, rejected) | 38 / 200 |
+
+### Item 2: make level 1 gentler
+
+Change: level 1 eases every guard: time to spot +1 step (0.65 s → 0.80 s), vision range −1 step (6 → 5 cells). Applied in `World.paramsFor` only; never saved, so the learner keeps tuning the team values.
+
+First-timer (S1, browser, 3 runs each; level 1 settings for every guard):
+
+| Level 1 setting | Runs (all on level 1) |
+|---|---|
+| None (baseline) | caught 15.3 s, 9.4 s, 12.1 s |
+| **Time to spot +1, range −1 (chosen)** | caught 15.6 s, 11.7 s, 11.2 s |
+| Time to spot +2, range −1, patrol −1 | caught 11.1 s, 10.9 s, 10.9 s |
+| Time to spot +2, range −2, angle −1, patrol −1 | caught 12.9 s, 13.8 s, 10.8 s |
+
+**Not met: the first-timer still never escapes level 1 (12 of 12 runs caught).** Logging each run's last events shows why: every catch is by guard B in the middle corridor around (9–10, 3–4), on B's normal patrol route, once without B ever spotting the player. The scripted first-timer never steers away from guards; it wanders toward the exit and walks into B. Guard settings cannot fix that without making level 1 trivial. Possible next steps need a decision: change guard B's level 1 route, or accept the result. The level 1 setting stays mild because real players can see the cones and avoid them.
+
+The bot cannot measure item 2 either: it already escapes level 1 about 92% of the time, with or without the easing (87–92% across settings, which is noise).
+
+### Result of items 1–2 together (200 missions)
+
+| Level | Before items 1–2 | After |
+|---|---|---|
+| 1 | 92% | 92% |
+| 2 | 68% | 68% |
+| 3 | 44% | 42% |
+| 4 | 28% | 27% |
+| 5 | 18% | **27%** |
+| Missions won with 3 lives | 17 / 200 | **36 / 200** |
+
+Level 5 reaches the target (about 25% or more). Levels 3 and 4 are 1–2 points lower, within the run-to-run noise; the level 1 easing seems to cost level 3 about 2 points (without it: level 3 44%, level 5 29%), probably because more level 1 escapes make the learner tighten the guards sooner. With 100 missions: level 1 92%, level 2 69%, level 3 39%, level 4 26%, level 5 22%; won 15 / 100.
+
+Tests: 77 / 77. New: "level 1 eases every guard; level 2 does not", "easing is never saved", "level 5 eases every guard, and its reinforcements more than level 4"; the existing easing test now also checks every guard and that no value ever gets harder.
+
 Tooling fix before the baseline: `scripts/playtest.mjs` still used the old fixed storage keys after `STORAGE_PREFIX` was added in `9a3748f`; it now uses the game's prefix.
