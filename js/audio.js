@@ -141,30 +141,32 @@ export class Sound {
   panOf(e, world) { return e.x == null ? 0 : Math.max(-0.8, Math.min(0.8, (e.x - world.player.x) / FALLOFF)); }
 
   // ---------- cues ----------
+  // Gains were evened out in v1.0 (scripts/a7-results.md, item 8): event cues peak around
+  // -22 to -27 dBFS, footsteps and quiet cues around -36 to -38 dBFS, at full volume.
 
   cue(name, { pan = 0, near = 1 } = {}) {
     if (!this.ready || this.muted) return;
     this.played[name] = (this.played[name] || 0) + 1;
     const out = this.game;
     switch (name) {
-      case 'step': this.hiss({ out, f: 900, q: 0.8, dur: 0.06, gain: 0.1, type: 'bandpass' }); break;
+      case 'step': this.hiss({ out, f: 900, q: 0.8, dur: 0.06, gain: 0.19, type: 'bandpass' }); break;
       case 'guard-step':
         this.hiss({ out, f: 320, q: 1.2, dur: 0.09, gain: 0.34 * near, pan, type: 'bandpass' });
         this.tone({ out, f: 95, to: 60, dur: 0.07, gain: 0.22 * near, pan });
         break;
-      case 'throw': this.hiss({ out, f: 500, to: 2600, q: 1.5, dur: 0.22, gain: 0.16, pan, type: 'bandpass' }); break;
+      case 'throw': this.hiss({ out, f: 500, to: 2600, q: 1.5, dur: 0.22, gain: 0.8, pan, type: 'bandpass' }); break;
       case 'ring':
         for (const [f, g] of [[1318, 0.16], [2637, 0.07], [3520, 0.04]]) this.tone({ out, f, dur: 0.42, gain: g * (0.35 + 0.65 * near), pan });
         break;
-      case 'suspicion': this.tone({ out, f: 392, to: 523, dur: 0.2, gain: 0.13, pan, type: 'triangle' }); break;
-      case 'investigate': this.tone({ out, f: 330, to: 294, dur: 0.22, gain: 0.08 * (0.4 + 0.6 * near), pan, type: 'triangle' }); break;
-      case 'calm': this.tone({ out, f: 294, to: 262, dur: 0.2, gain: 0.05, pan }); break;
+      case 'suspicion': this.tone({ out, f: 392, to: 523, dur: 0.2, gain: 0.24, pan, type: 'triangle' }); break;
+      case 'investigate': this.tone({ out, f: 330, to: 294, dur: 0.22, gain: 0.17 * (0.4 + 0.6 * near), pan, type: 'triangle' }); break;
+      case 'calm': this.tone({ out, f: 294, to: 262, dur: 0.2, gain: 0.085, pan }); break;
       case 'alert':
-        [0, 0.11, 0.22].forEach((at, i) => this.tone({ out, f: i % 2 ? 622 : 880, dur: 0.1, at, gain: 0.16, pan, type: 'square', cut: 2400 }));
+        [0, 0.11, 0.22].forEach((at, i) => this.tone({ out, f: i % 2 ? 622 : 880, dur: 0.1, at, gain: 0.1, pan, type: 'square', cut: 2400 }));
         break;
       case 'heartbeat':
-        this.tone({ out, f: 70, to: 45, dur: 0.12, gain: 0.3 });
-        this.tone({ out, f: 62, to: 40, dur: 0.12, at: 0.15, gain: 0.2 });
+        this.tone({ out, f: 70, to: 45, dur: 0.12, gain: 0.165 });
+        this.tone({ out, f: 62, to: 40, dur: 0.12, at: 0.15, gain: 0.11 });
         break;
       case 'locked':
         this.tone({ out, f: 196, dur: 0.1, gain: 0.12, pan, type: 'square', cut: 900 });
@@ -179,11 +181,11 @@ export class Sound {
         this.tone({ out: this.ui, f: 330, to: 82, dur: 0.6, gain: 0.2, type: 'sawtooth', cut: 1200 });
         this.hiss({ out: this.ui, f: 300, dur: 0.25, gain: 0.2 });
         break;
-      case 'escaped': this.arp([523, 659, 784, 1047], 0.09, 0.14); break;
+      case 'escaped': this.arp([523, 659, 784, 1047], 0.09, 0.105); break;
       case 'restart': this.arp([294, 247], 0.16, 0.12); break;
-      case 'mission-won': this.arp([523, 659, 784, 1047, 1319, 1568], 0.13, 0.15); break;
-      case 'mission-lost': this.arp([392, 349, 311, 262, 196], 0.2, 0.15); break;
-      case 'click': this.tone({ out: this.ui, f: 660, dur: 0.05, gain: 0.07, type: 'triangle' }); break;
+      case 'mission-won': this.arp([523, 659, 784, 1047, 1319, 1568], 0.13, 0.11); break;
+      case 'mission-lost': this.arp([392, 349, 311, 262, 196], 0.2, 0.11); break;
+      case 'click': this.tone({ out: this.ui, f: 660, dur: 0.05, gain: 0.095, type: 'triangle' }); break;
       default: break;
     }
   }

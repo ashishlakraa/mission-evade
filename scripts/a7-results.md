@@ -133,6 +133,61 @@ Balance after item 4 (`node scripts/balance.mjs 200`): level 1 92%, level 2 68%,
 
 Tests: 82 / 82. New: "under the lock, guards always get at least one step easier" (empty reply, null reply, a reply that holds every value, a reply that only asks for harder values), "if time to spot is at its limit, vision range eases instead", "no extra step when the learner already eased, or every value is at its easiest", "the local learner eases off too", "without the lock nothing is eased automatically". The existing fuzz test ("random LLM replies never break the rules") still passes.
 
+## Item 5: shorten the wait between runs
+
+Change (`js/llm.js`, `js/learner.js`): the game waits at most `GAME_TIMEOUT_MS` = 12 s for the AI model (was 45 s); a slower or failed reply is dropped and the local learner adapts the guards. Scripts that measure the model itself still allow 45 s (`SCRIPT_TIMEOUT_MS`). Replies may use at most 400 tokens (`MAX_TOKENS`, was 800). The fallback text on the run card now reads "The AI model did not answer within 12 s, so the local learner adapted the guards this time." The model is unchanged (`Qwen/Qwen3.5-9B:cheapest`).
+
+Reply length (10 real game prompts from bot runs at levels 1–5, 4 with the fairness lock; scratch script):
+
+| Token limit | Parsed | Reply tokens, median / max | Cut off by the limit | Time, median / max |
+|---|---|---|---|---|
+| 800 (before) | 10 / 10 | 259 / 312 | 0 | 1.4 s / 2.9 s |
+| 400 (after) | 10 / 10 | 248 / 324 | 0 | 1.2 s / 2.7 s |
+
+Wait on the run card:
+
+| Measurement | Before | After |
+|---|---|---|
+| Assignment 6 (Nov 24, 45 s limit, first-timer in the browser) | up to 26 s | |
+| `node scripts/balance.mjs 20 --llm` (45 s limit, before item 4) | median 1.7 s, slowest 6.0 s | |
+| `node scripts/balance.mjs 20 --llm --game` (as in the game: 12 s limit, local fallback) | | median 1.5 s, slowest 6.1 s; 0 of 150 waits over 12 s; local learner stepped in once (a reply that was not valid JSON) |
+| Browser, model never answers (request held open, fake token; `item5-card-*.png`) | | card says "Sending run memory to the LLM…", gives up after **12.0 s**, shows the fallback text above |
+
+The model was much faster on Dec 11 than on Nov 24 (median 1.5 s vs 6.9 s), so most of the improvement since Assignment 6 comes from the provider; the 12 s limit is what guarantees the wait from now on.
+
+Tests: 85 / 85. New: "the game waits at most 12 s, then the local learner adapts the guards" (fake network that never answers) and "requests ask for at most 400 tokens and use the game limit by default" (also checks the text for other failures).
+
+`scripts/balance.mjs --llm --game` is new: one call per run with the game's limit and fallback, and it prints the wait on the run card.
+
+## Item 8: final polish pass
+
+Method: `scripts/a7-screens.mjs` opens every screen (menu, briefing, play HUD, pause, run result, mission end, developer view, /admin) at 1366×768, 1920×1080, a phone upright (390×844) and a phone sideways (844×390): 32 screens. It checks for elements outside the window, text wider than its box, overlapping HUD parts and sideways scrolling, and saves a screenshot. It also renders every sound cue offline and measures its peak and loudness. Reports: `a7-shots/before-report.json`, `a7-shots/after-report.json`.
+
+Found and fixed:
+
+| Found | Fix | Screenshots |
+|---|---|---|
+| Phone held sideways: the run result card and the briefing opened scrolled to the bottom, so the title ("CAUGHT", "Reach the exit unseen") was cut off. Focusing the main button scrolled the card. | Buttons are focused without scrolling; result cards reset to the top when shown. Enter still works. | `before/after-phone-landscape-run-result.png`, `before/after-phone-landscape-briefing.png` |
+| Sound levels spread over 27 dB: alert, heartbeat and the end-of-run stingers peaked at −17.5 to −19.6 dBFS, while the decoy throw (−44.1) and footsteps (−43.5) were barely audible. | Gains evened out in `js/audio.js` (table below). | |
+
+Sound cues, peak dBFS before → after (full volume; offline render):
+
+| Cue | Before | After | | Cue | Before | After |
+|---|---|---|---|---|---|---|
+| alert | −17.5 | −21.5 | | throw | −44.1 | −29.9 |
+| heartbeat | −18.8 | −23.9 | | step | −43.5 | −38.2 |
+| mission-won | −19.3 | −22.0 | | suspicion | −32.5 | −27.2 |
+| mission-lost | −19.4 | −22.1 | | investigate | −36.8 | −30.3 |
+| escaped | −19.6 | −22.0 | | calm | −40.8 | −36.2 |
+| locked, restart, ring, open, caught, guard-step | −21.9 to −28.7 | unchanged | | click | −38.6 | −36.0 |
+
+Event cues now peak between −21.5 and −30 dBFS and quiet cues (footsteps, calm, click) between −36 and −38; the spread is 17 dB instead of 27 dB.
+
+Checked and left as they are (by design):
+- Phone upright, developer view: the panel sits below the game and the page scrolls to it (flagged as "outside the window").
+- Phone sideways: the Dev view button is hidden to keep the top bar on one row (since 0.6.0), so the developer view cannot be opened there. It is a developer tool.
+- The other 30 screens: no overlaps, cut-off text or sideways scrolling at any size.
+
 ## Item 6: warn before a reload costs a life
 
 Change: a `beforeunload` handler in `js/main.js` asks the browser's standard "Leave this page?" prompt only while a run that would cost a life is open (`leavingCostsLife` in `js/game.js`: playing or paused, a mission in progress, the run not yet scored). The rule itself is unchanged.

@@ -88,7 +88,7 @@ function showMenu() {
   panel.setHint(null);
   panel.renderMenu(game.mission, menuNotice);
   menuNotice = null;
-  setTimeout(() => $(game.inProgress ? 'btnContinue' : 'btnNewMission').focus(), 0);
+  setTimeout(() => $(game.inProgress ? 'btnContinue' : 'btnNewMission').focus({ preventScroll: true }), 0);
 }
 
 function newMission() {
@@ -121,7 +121,7 @@ function openBriefing(starts) {
   $('briefing').hidden = false;
   $('btnBriefGo').innerHTML = starts ? 'Start mission <kbd>Enter</kbd>' : 'Back <kbd>Enter</kbd>';
   $('btnBriefBack').hidden = !starts;
-  setTimeout(() => $('btnBriefGo').focus(), 0);
+  setTimeout(() => $('btnBriefGo').focus({ preventScroll: true }), 0);
 }
 
 function closeBriefing(start) {
@@ -134,7 +134,7 @@ function closeBriefing(start) {
   }
   $('briefing').hidden = true;
   $('menu').hidden = false;
-  setTimeout(() => $('btnHow').focus(), 0);
+  setTimeout(() => $('btnHow').focus({ preventScroll: true }), 0);
 }
 
 function showMissionEnd() {
@@ -142,7 +142,7 @@ function showMissionEnd() {
   panel.setHint(null);
   panel.showMissionEnd(game.mission);
   sound.cue(game.mission.result === 'won' ? 'mission-won' : 'mission-lost');
-  setTimeout(() => $('btnAgain').focus(), 0);
+  setTimeout(() => $('btnAgain').focus({ preventScroll: true }), 0);
 }
 
 // ---------- runs ----------
@@ -209,7 +209,7 @@ async function finishRun() {
   panel.showEnd(world, run, mem, game.mission, change);
   panel.renderHistory(mem);
   setHeat(true);
-  setTimeout(() => $('btnNext').focus(), 0);
+  setTimeout(() => $('btnNext').focus({ preventScroll: true }), 0);
 
   if (stress) {
     panel.showLearning({ off: true });
@@ -295,7 +295,7 @@ function askGiveUp(kind) {
   $('pauseMenu').hidden = true;
   $('confirm').hidden = false;
   panel.renderConfirm(kind, game.mission);
-  setTimeout(() => $('btnKeep').focus(), 0);   // the safe choice, so a stray Enter keeps the run
+  setTimeout(() => $('btnKeep').focus({ preventScroll: true }), 0);   // the safe choice, so a stray Enter keeps the run
 }
 
 function cancelGiveUp() {
@@ -304,7 +304,7 @@ function cancelGiveUp() {
   $('confirm').hidden = true;
   $('pauseMenu').hidden = false;
   if (confirmFrom === State.PLAYING) setPaused(false);
-  else setTimeout(() => $('btnResume').focus(), 0);
+  else setTimeout(() => $('btnResume').focus({ preventScroll: true }), 0);
 }
 
 function giveUp() {
@@ -328,7 +328,7 @@ function giveUp() {
 function setPaused(v) {
   if (v && game.state === State.PLAYING) {
     enter(State.PAUSED);
-    setTimeout(() => $('btnResume').focus(), 0);
+    setTimeout(() => $('btnResume').focus({ preventScroll: true }), 0);
   } else if (!v && game.state === State.PAUSED && !contextLost) {
     enter(State.PLAYING);
     $('stage').focus({ preventScroll: true });

@@ -158,6 +158,7 @@ export class Panel {
 
   showEnd(world, run, mem, mission = null, change = null) {
     $('endcard').hidden = false;
+    $('endcard').querySelector('.end-inner').scrollTop = 0;   // open at the top on short screens
     const played = change?.change === 'level-up' ? mission.level - 1 : mission?.level;
     $('endKicker').textContent = mission
       ? `Run ${mission.runs} · Security level ${played}/${mission.levels}`
@@ -297,6 +298,7 @@ export class Panel {
   }
 
   showMissionEnd(m) {
+    $('missionEnd').querySelector('.end-inner').scrollTop = 0;
     const won = m.result === 'won';
     $('mKicker').textContent = won ? 'All security levels cleared' : 'Out of lives';
     const t = $('mTitle');
