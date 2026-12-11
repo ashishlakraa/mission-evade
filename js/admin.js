@@ -215,7 +215,7 @@ function renderMemory() {
     why.textContent = a.rationale || 'No explanation given.';
     li.append(head, why);
     const extra = [];
-    if (a.fairness) extra.push(`Fairness lock: ${a.fairness}.`);
+    if (a.fairness) extra.push(`Fairness lock: ${a.fairness}.${a.eased ? ` Eased automatically: ${a.eased}.` : ''}`);
     if (a.rejected?.length) extra.push(`Safety checks adjusted ${a.rejected.length}: ${a.rejected.slice(0, 4).join('; ')}${a.rejected.length > 4 ? '…' : ''}`);
     if (a.error) extra.push(a.error);
     if (extra.length) { const n = document.createElement('div'); n.className = 'muted'; n.textContent = extra.join(' '); li.appendChild(n); }

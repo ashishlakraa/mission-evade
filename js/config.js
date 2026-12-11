@@ -37,7 +37,9 @@ export const GUARD_DEFS = [
 // player was caught or spotted before (see js/reinforce.js).
 export const REINFORCE_IDS = ['C', 'D', 'E', 'F'];
 export const REINFORCE_RULES = {
-  minFromStart: 5,  // cells (euclidean) from the player start
+  minFromStart: 8,  // cells (euclidean) from the player start. 8 is the smallest value at which a
+                    // player who rushes the shortest path is not caught on level 2 within 3 s
+                    // (scripts/a7-results.md); at 10 the map no longer fits four reinforcements
   exitZone: 5,      // the exit approach (cells within this many steps of the exit) stays clear:
                     // reinforcements may not stand in it or see into it, so they never seal the exit
   minApart: 3,      // from every other guard's post
@@ -45,20 +47,31 @@ export const REINFORCE_RULES = {
   patrolReach: 4,   // a reinforcement walks between its post and a cell up to this many steps away
 };
 
-// Difficulty easing for the later levels, where 4 to 6 guards share a small map.
-// bonusDecoys: extra decoys on top of the admin's number.
-// reinforcementEase: parameter changes for reinforcement guards only, in PARAM_SPEC steps;
-// the result always stays inside PARAM_SPEC (see World.paramsFor).
-// Chosen with scripts/balance.mjs (100 bot missions, escape rate without → with easing:
-// level 3 31% → 48%, level 4 18% → 25%, level 5 13% → 17%). The bot rarely uses decoys,
-// so the bonus decoys come on top of that.
+// Difficulty easing per security level. Every value is in PARAM_SPEC steps and only ever
+// makes guards easier; the result always stays inside PARAM_SPEC (see World.paramsFor).
+// Easing is applied when a run starts and never saved, so the learner keeps tuning the
+// underlying team values.
+//   bonusDecoys:       extra decoys on top of the admin's number
+//   reinforcementEase: for the reinforcement guards only
+//   allGuardsEase:     for every guard on that level, base guards included
+// Level 1 is gentler for first-time players (Assignment 6 action item 2). Levels 3-5 have
+// 4-6 guards on a small map; level 5 also eases every guard (action item 1), because its
+// reinforcements were already near the bottom of their ranges.
+// Chosen with scripts/balance.mjs (200 bot missions; escape rate on level 5: 18% → 29%,
+// close to level 4's 28%; levels 3-4 unchanged). The bot rarely uses decoys, so the bonus
+// decoys come on top of that. Measurements: scripts/a7-results.md.
 const LATE_EASE = { coneRange: -2, coneAngle: -2, noticeTime: 2, chaseSpeed: -1, giveUpTime: -2 };
+const LATE_EASE_5 = { coneRange: -3, coneAngle: -3, noticeTime: 3, chaseSpeed: -2, giveUpTime: -3 };
 export const LEVEL_TUNING = {
+  1: { allGuardsEase: { noticeTime: 1, coneRange: -1 } },
   3: { reinforcementEase: { coneRange: -2, noticeTime: 2 } },
   4: { bonusDecoys: 1, reinforcementEase: LATE_EASE },
-  5: { bonusDecoys: 2, reinforcementEase: LATE_EASE },
+  5: {
+    bonusDecoys: 3, reinforcementEase: LATE_EASE_5,
+    allGuardsEase: { noticeTime: 3, coneRange: -2, coneAngle: -2, giveUpTime: -2, chaseSpeed: -1, patrolSpeed: -1 },
+  },
 };
-export const levelRules = (level) => ({ bonusDecoys: 0, reinforcementEase: {}, ...LEVEL_TUNING[level] });
+export const levelRules = (level) => ({ bonusDecoys: 0, reinforcementEase: {}, allGuardsEase: {}, ...LEVEL_TUNING[level] });
 
 export const PLAYER_SPEED = 3.2;   // cells per second
 export const PLAYER_RADIUS = 0.3;

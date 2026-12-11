@@ -68,6 +68,12 @@ export function settleOpenRun(m) {
   return scoreRun(m, { outcome: 'restarted', time: 0 });
 }
 
+// Would leaving the page now cost a life? True only during a run of a mission in progress
+// (playing or paused); the page then asks before it unloads.
+export function leavingCostsLife(g) {
+  return (g.state === State.PLAYING || g.state === State.PAUSED) && g.mission?.runActive === true && !g.mission.result;
+}
+
 // A saved mission is trusted only if it has the right shape.
 export function validMission(m) {
   return !!m && m.version === 1

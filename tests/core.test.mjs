@@ -309,12 +309,12 @@ test('exit: locked while any guard is not on patrol, open again once all are', (
 test('reinforcements: posted where the player was caught or spotted, and fair', () => {
   const mem = freshMemory(grid);
   const base = { time: 20, decoys: [], params: mem.params, watchPoints: {} };
-  recordRun(mem, grid, { ...base, n: 1, outcome: 'caught', route: [[1, 1], [8, 3], [8, 4]], detections: [{ x: 8, y: 3, t: 5 }] });
+  recordRun(mem, grid, { ...base, n: 1, outcome: 'caught', route: [[1, 1], [8, 3], [9, 4]], detections: [{ x: 9, y: 3, t: 5 }] });
   recordRun(mem, grid, { ...base, n: 2, outcome: 'escaped', route: [[1, 1], [11, 7]], detections: [{ x: 12, y: 3, t: 9 }] });
   const defs = reinforcementDefs(grid, mem, 2);
   assert.equal(defs.length, 2);
   const posts = defs.map((d) => d.route[0]);
-  assert.deepEqual(posts[0], [8, 4], 'first post: where the player was caught');
+  assert.deepEqual(posts[0], [9, 4], 'first post: where the player was caught');
   assert.equal(defs[0].reason, 'caught');
   assert.equal(defs[1].reason, 'spotted');
   for (const d of defs) {

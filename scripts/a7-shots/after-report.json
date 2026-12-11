@@ -1,0 +1,127 @@
+{
+ "screens": {
+  "1366x768 menu": [],
+  "1366x768 briefing": [],
+  "1366x768 play": [],
+  "1366x768 pause": [],
+  "1366x768 run-result": [],
+  "1366x768 mission-end": [],
+  "1366x768 dev-view": [],
+  "1366x768 admin": [],
+  "1920x1080 menu": [],
+  "1920x1080 briefing": [],
+  "1920x1080 play": [],
+  "1920x1080 pause": [],
+  "1920x1080 run-result": [],
+  "1920x1080 mission-end": [],
+  "1920x1080 dev-view": [],
+  "1920x1080 admin": [],
+  "phone-portrait menu": [],
+  "phone-portrait briefing": [],
+  "phone-portrait play": [],
+  "phone-portrait pause": [],
+  "phone-portrait run-result": [],
+  "phone-portrait mission-end": [],
+  "phone-portrait dev-view": [
+   "#devPanel#devPanel goes outside the window"
+  ],
+  "phone-portrait admin": [],
+  "phone-landscape menu": [],
+  "phone-landscape briefing": [],
+  "phone-landscape play": [],
+  "phone-landscape pause": [],
+  "phone-landscape run-result": [],
+  "phone-landscape mission-end": [],
+  "phone-landscape dev-view": [
+   "error: could not reach screen: page.click: Timeout 30000ms exceeded."
+  ],
+  "phone-landscape admin": []
+ },
+ "sound": {
+  "step": {
+   "peakDb": -38.2,
+   "rmsDb": -49.1,
+   "seconds": 0.01
+  },
+  "guard-step": {
+   "peakDb": -28.5,
+   "rmsDb": -38.3,
+   "seconds": 0.03
+  },
+  "throw": {
+   "peakDb": -29.9,
+   "rmsDb": -42.3,
+   "seconds": 0.08
+  },
+  "ring": {
+   "peakDb": -25.6,
+   "rmsDb": -36.1,
+   "seconds": 0.23
+  },
+  "suspicion": {
+   "peakDb": -27.2,
+   "rmsDb": -38,
+   "seconds": 0.1
+  },
+  "investigate": {
+   "peakDb": -30.3,
+   "rmsDb": -40.2,
+   "seconds": 0.11
+  },
+  "calm": {
+   "peakDb": -36.2,
+   "rmsDb": -44,
+   "seconds": 0.09
+  },
+  "alert": {
+   "peakDb": -21.5,
+   "rmsDb": -34.9,
+   "seconds": 0.16
+  },
+  "heartbeat": {
+   "peakDb": -23.9,
+   "rmsDb": -35.8,
+   "seconds": 0.12
+  },
+  "locked": {
+   "peakDb": -22.3,
+   "rmsDb": -34.6,
+   "seconds": 0.15
+  },
+  "open": {
+   "peakDb": -25.5,
+   "rmsDb": -39,
+   "seconds": 0.12
+  },
+  "caught": {
+   "peakDb": -25.4,
+   "rmsDb": -36.9,
+   "seconds": 0.3
+  },
+  "escaped": {
+   "peakDb": -22,
+   "rmsDb": -35.2,
+   "seconds": 0.4
+  },
+  "restart": {
+   "peakDb": -21.9,
+   "rmsDb": -36.7,
+   "seconds": 0.28
+  },
+  "mission-won": {
+   "peakDb": -22,
+   "rmsDb": -35,
+   "seconds": 0.74
+  },
+  "mission-lost": {
+   "peakDb": -22.1,
+   "rmsDb": -35.7,
+   "seconds": 0.72
+  },
+  "click": {
+   "peakDb": -36,
+   "rmsDb": -45.8,
+   "seconds": 0.02
+  }
+ }
+}

@@ -150,22 +150,58 @@ test('hints: a locked exit comes first, and touch players get touch words', () =
 
 test('easing: only ever makes guards easier, stays in bounds, and chase stays below the player', () => {
   const extremes = [0, 1].map((k) => Object.fromEntries(Object.entries(PARAM_SPEC).map(([p, s]) => [p, k ? s.max : s.min])));
-  for (const [lvl, t] of Object.entries(LEVEL_TUNING)) {
-    for (const [k, steps] of Object.entries(t.reinforcementEase)) assert.ok(steps * PARAM_SPEC[k].harder < 0, `level ${lvl} ${k} must ease`);
+  for (const lvl of Object.keys(LEVEL_TUNING)) {
+    const rules = levelRules(lvl);
+    for (const ease of [rules.reinforcementEase, rules.allGuardsEase]) {
+      for (const [k, steps] of Object.entries(ease)) assert.ok(steps * PARAM_SPEC[k].harder < 0, `level ${lvl} ${k} must ease`);
+    }
     for (const params of [DEFAULT_PARAMS, ...extremes]) {
       const defs = [...GUARD_DEFS, ...reinforcementDefs(grid, freshMemory(grid), Number(lvl) - 1)];
-      const w = makeWorld({ params, guardDefs: defs, reinforcementEase: levelRules(lvl).reinforcementEase });
+      const w = makeWorld({ params, guardDefs: defs, reinforcementEase: rules.reinforcementEase, allGuardsEase: rules.allGuardsEase });
       for (const g of w.guards) {
-        for (const [k, s] of Object.entries(PARAM_SPEC)) assert.ok(g.params[k] >= s.min - 1e-9 && g.params[k] <= s.max + 1e-9, `${g.id} ${k}`);
+        for (const [k, s] of Object.entries(PARAM_SPEC)) {
+          assert.ok(g.params[k] >= s.min - 1e-9 && g.params[k] <= s.max + 1e-9, `${g.id} ${k}`);
+          assert.ok(PARAM_SPEC[k].harder * (g.params[k] - params[k]) <= 1e-9, `level ${lvl} ${g.id} ${k} got harder`);
+        }
         assert.ok(g.params.chaseSpeed < PLAYER_SPEED);
-        if (!g.reinforcement) assert.deepEqual(g.params, params, 'base guards are not eased');
+        if (!g.reinforcement && !Object.keys(rules.allGuardsEase).length) assert.deepEqual(g.params, params, 'base guards are not eased');
       }
     }
   }
 });
 
-test('easing: levels 1 and 2 are untouched', () => {
-  for (const l of [1, 2]) assert.deepEqual(levelRules(l), { bonusDecoys: 0, reinforcementEase: {} });
+test('easing: level 1 eases every guard; level 2 does not', () => {
+  const at = (level) => {
+    const r = levelRules(level);
+    return makeWorld({ reinforcementEase: r.reinforcementEase, allGuardsEase: r.allGuardsEase });
+  };
+  for (const g of at(1).guards) {
+    assert.ok(g.params.noticeTime > DEFAULT_PARAMS.noticeTime, `${g.id} notices later on level 1`);
+    assert.ok(g.params.coneRange < DEFAULT_PARAMS.coneRange, `${g.id} sees less far on level 1`);
+  }
+  for (const g of at(2).guards) assert.deepEqual(g.params, DEFAULT_PARAMS, `${g.id} on level 2`);
+  assert.deepEqual(levelRules(2), { bonusDecoys: 0, reinforcementEase: {}, allGuardsEase: {} });
+});
+
+test('easing: never saved, so the learner keeps tuning the team values', () => {
+  const team = { ...DEFAULT_PARAMS };
+  const r = levelRules(1);
+  const w = makeWorld({ params: team, allGuardsEase: r.allGuardsEase });
+  assert.deepEqual(w.params, DEFAULT_PARAMS, 'the world keeps the unchanged team values');
+  assert.deepEqual(team, DEFAULT_PARAMS, 'the memory object is not changed');
+  assert.notDeepEqual(w.guards[0].params, DEFAULT_PARAMS, 'only the guards run eased');
+});
+
+test('easing: level 5 eases every guard, and its reinforcements more than level 4', () => {
+  const ease = (lvl, id) => {
+    const defs = [...GUARD_DEFS, ...reinforcementDefs(grid, freshMemory(grid), Number(lvl) - 1)];
+    const r = levelRules(lvl);
+    const w = makeWorld({ guardDefs: defs, reinforcementEase: r.reinforcementEase, allGuardsEase: r.allGuardsEase });
+    return w.guards.find((g) => g.id === id).params;
+  };
+  assert.ok(ease(5, 'A').noticeTime > DEFAULT_PARAMS.noticeTime, 'base guard A eased on level 5');
+  assert.ok(ease(5, 'C').noticeTime >= ease(4, 'C').noticeTime);
+  assert.ok(levelRules(5).bonusDecoys > levelRules(4).bonusDecoys);
 });
 
 // ---------------------------------------------------------------- assets

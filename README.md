@@ -16,7 +16,7 @@ Main menu ──▶ Run ⇄ Pause
            Mission complete / Mission failed ──▶ play again / main menu
 ```
 
-The flow lives in `js/game.js` (a small state machine plus the mission rules, no DOM), so it is covered by headless tests. A mission in progress survives a page reload (**Continue mission** on the menu). Starting a new mission resets what the guards learned. Restarting, leaving for the menu, or reloading during a run gives that run up and costs a life. See `CHANGELOG.md` for what changed in each version. Version 0.6.0 is feature complete.
+The flow lives in `js/game.js` (a small state machine plus the mission rules, no DOM), so it is covered by headless tests. A mission in progress survives a page reload (**Continue mission** on the menu). Starting a new mission resets what the guards learned. Restarting, leaving for the menu, or reloading during a run gives that run up and costs a life; the game asks first each time (for a reload, with the browser's "Leave this page?" prompt). See `CHANGELOG.md` for what changed in each version. Version 1.0.0 is the final release.
 
 ## Run it
 
@@ -82,11 +82,11 @@ States never flicker. Suspicion fills while the player is in sight and drains wh
 3. Every suggestion passes safety checks before use, so the game stays fair at all times:
    - each setting stays within its range and moves at most one step per run; chase speed always stays below player speed, so a spotted player can still escape
    - only a guard that spotted or caught you gets personal settings, at most 2 steps from the team's; guards that were not involved drift back to the team settings
-   - **fairness lock:** after a catch within 15 s, or 2 catches in a row, no guard may get harder for the next run
+   - **fairness lock:** after a catch within 15 s, or 2 catches in a row, no guard may get harder for the next run, and the guards always get at least one step easier (if the learner eased nothing, the game does it itself)
    - watch points are floor cells away from the start and exit; a reinforcement's stays within 6 steps of its post, out of the exit approach and out of sight of the start
 4. The end-of-run card shows what the guards learned and why.
 
-Learner options (set by the admin at `/admin`): an **open-weight model** on Hugging Face (default `Qwen/Qwen3.5-9B:cheapest`, through the Hugging Face router, with reasoning output turned off) or the **local learner**, which needs no key and uses the heat map with simple rules. If an LLM call fails, the game falls back to the local learner and says so. Learning can be switched off to freeze the guards.
+Learner options (set by the admin at `/admin`): an **open-weight model** on Hugging Face (default `Qwen/Qwen3.5-9B:cheapest`, through the Hugging Face router, with reasoning output turned off) or the **local learner**, which needs no key and uses the heat map with simple rules. The game waits at most 12 s for the model; if it is slower or fails, the local learner adapts the guards and the run card says so. Learning can be switched off to freeze the guards.
 
 **Sound** (`js/audio.js`). Synthesised with the Web Audio API. The simulation writes what happened to `World.events`; the page drains that list every frame and plays cues. Nothing in the simulation reads it back, so sound cannot change a run.
 
@@ -94,7 +94,7 @@ Learner options (set by the admin at `/admin`): an **open-weight model** on Hugg
 
 **Onboarding.** A briefing before a player's first mission, and one-line hints in the first run (`js/hints.js`).
 
-**Difficulty** (`LEVEL_TUNING` in `js/config.js`). Reinforcements are eased from level 3 and the player gets extra decoys at levels 4 and 5. `npm run balance` plays bot missions and prints the escape rate per level.
+**Difficulty** (`LEVEL_TUNING` in `js/config.js`). Level 1 eases every guard a little for first-time players. Reinforcements are eased from level 3, level 5 also eases every guard, and the player gets extra decoys at levels 4 and 5. Reinforcements are posted at least 8 cells from the start. Easing is applied when a run starts and never saved, so the learner keeps tuning the real team values. `npm run balance` plays bot missions and prints the escape rate per level; `scripts/a7-results.md` has the measurements behind each value.
 
 ## Developer view
 
@@ -116,7 +116,7 @@ A Hugging Face token entered at `/admin` is saved only in that browser and sent 
 npm test      # no dependencies needed
 ```
 
-74 headless tests. `tests/release.test.mjs` covers giving up a run, sound events, hints, level easing, and the generated models and textures. `tests/game.test.mjs` covers the game flow: allowed and refused state changes, levels and lives, corrupt saved missions, and a full mission played by a bot against the real simulation. `tests/core.test.mjs` covers: map connectivity, line of sight through walls and corners, A* optimality against brute-force Dijkstra on 200 random pairs, no corner cutting, the behavior tree's priority and halting, patrol, spot → chase → catch, chase → give-up → search → patrol without flicker, decoys and hearing, escape, and the learner's safety checks.
+85 headless tests. `tests/polish.test.mjs` covers the v1.0 changes: reinforcement posts, level easing, the fairness lock always easing off, the LLM time limit and the reload warning. `tests/release.test.mjs` covers giving up a run, sound events, hints, level easing, and the generated models and textures. `tests/game.test.mjs` covers the game flow: allowed and refused state changes, levels and lives, corrupt saved missions, and a full mission played by a bot against the real simulation. `tests/core.test.mjs` covers: map connectivity, line of sight through walls and corners, A* optimality against brute-force Dijkstra on 200 random pairs, no corner cutting, the behavior tree's priority and halting, patrol, spot → chase → catch, chase → give-up → search → patrol without flicker, decoys and hearing, escape, and the learner's safety checks.
 
 ## Project layout
 
@@ -153,3 +153,13 @@ tests/              headless tests (node --test), fairness.test.mjs for per-guar
 ## Stress test
 
 Debug panel → "+ 5 guards" adds extra guards with random patrols. The panel shows FPS, A* call count, average and worst search time. Stress runs are not saved to memory.
+
+## Known issues
+
+- Level 5 is still the hardest level: a bot escapes about 27% of runs there (level 4: 29%). Real players may find it different.
+- A first-time player who ignores the guards' cones walks into guard B's patrol in the middle corridor and is caught on level 1. Easing the guards does not change that; the briefing and hints tell players to avoid the cones.
+- The AI learner needs a Hugging Face token entered at `/admin`; without one the game uses the local learner.
+- `/admin` is hidden but has no login; it only changes the browser it is opened in.
+- On a phone held sideways, the developer view cannot be opened (its button is hidden to keep the top bar on one row).
+- A decoy near the exit keeps it locked for about 6 to 9 seconds (intended).
+- Fonts come from Google Fonts; offline, the page falls back to system fonts.
