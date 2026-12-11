@@ -11,7 +11,7 @@ import { Sound } from './audio.js';
 import { Hints } from './hints.js';
 import { MiniMap } from './minimap.js';
 import { Panel } from './ui.js';
-import { Game, State, scoreRun, settleOpenRun } from './game.js';
+import { Game, State, scoreRun, settleOpenRun, leavingCostsLife } from './game.js';
 import {
   loadMemory, saveMemory, clearMemory, buildRunRecord, recordRun, loadSettings,
   loadMission, saveMission, loadPrefs, savePrefs,
@@ -600,6 +600,14 @@ function frame(now) {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) setPaused(true);
   sound.setHidden(document.hidden);
+});
+
+// Leaving or reloading the page during a run costs a life (see settleOpenRun), so ask first
+// with the browser's own "Leave this page?" prompt, only while such a run is in progress.
+addEventListener('beforeunload', (e) => {
+  if (!leavingCostsLife(game)) return;
+  e.preventDefault();
+  e.returnValue = '';   // older browsers need this to show the prompt
 });
 addEventListener('resize', () => minimap.resize());
 

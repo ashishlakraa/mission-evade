@@ -9,12 +9,39 @@ import { freshMemory, recordRun } from '../js/memory.js';
 import { findPath } from '../js/astar.js';
 import { MAP, REINFORCE_RULES, REINFORCE_IDS, PARAM_SPEC, GUARD_DEFS, paramsFor } from '../js/config.js';
 import { validateProposal, applyAdaptation, localProposal, fairnessLock, isHarder } from '../js/learner.js';
+import { Game, State, newMission, scoreRun, leavingCostsLife } from '../js/game.js';
 
 const grid = new Grid(MAP);
 const fromStart = ([x, y]) => Math.hypot(x - grid.start.x, y - grid.start.y);
 const onDuty = GUARD_DEFS.map((d) => ({ id: d.id, reinforcement: false, reason: null, route: d.route }));
 const quickCatch = (n = 1) => ({ n, time: 6, outcome: 'caught', caughtBy: 'A', route: [[1, 1], [3, 1]], detections: [{ guard: 'A', x: 3, y: 1, t: 4 }], decoys: [], guards: onDuty });
 const easier = (a, b) => Object.keys(PARAM_SPEC).filter((k) => isHarder(k, b[k], a[k]));   // keys where b is easier than a
+
+// ---------------------------------------------------------------- item 6: warn before a reload costs a life
+
+test('reload warning: only while a run of a mission in progress is open', () => {
+  const g = new Game(newMission());
+  assert.equal(leavingCostsLife(g), false, 'menu');
+  g.go(State.PLAYING);
+  g.mission.runActive = true;
+  assert.equal(leavingCostsLife(g), true, 'playing');
+  g.go(State.PAUSED);
+  assert.equal(leavingCostsLife(g), true, 'paused (and the restart/leave confirm)');
+  g.go(State.PLAYING);
+  scoreRun(g.mission, { outcome: 'caught', time: 9 });   // the run is scored, so runActive is cleared
+  g.go(State.RUN_END);
+  assert.equal(leavingCostsLife(g), false, 'result screen');
+  const over = new Game({ ...newMission({ lives: 1, levels: 5 }), runActive: true });
+  over.go(State.PLAYING);
+  scoreRun(over.mission, { outcome: 'caught', time: 9 });
+  over.go(State.RUN_END);
+  over.go(State.MISSION_END);
+  assert.equal(leavingCostsLife(over), false, 'mission end');
+  // A stress test or a run outside a mission is never charged.
+  const free = new Game();
+  free.go(State.PLAYING);
+  assert.equal(leavingCostsLife(free), false, 'no mission');
+});
 
 // ---------------------------------------------------------------- item 4: the fairness lock always eases off
 
