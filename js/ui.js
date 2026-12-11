@@ -249,7 +249,11 @@ export class Panel {
     }
     const notes = [];
     if (rec.error) notes.push(rec.error);
-    if (rec.fairness) notes.push(`Fairness lock: ${rec.fairness}, so no guard got harder.`);
+    if (rec.fairness) {
+      notes.push(rec.eased
+        ? `Fairness lock: ${rec.fairness}, so the guards were made easier (eased automatically: ${rec.eased}).`
+        : `Fairness lock: ${rec.fairness}, so no guard got harder.`);
+    }
     if (rec.rejected?.length) notes.push(`Safety checks adjusted ${rec.rejected.length} suggestion${rec.rejected.length > 1 ? 's' : ''}: ${rec.rejected.slice(0, 3).join('; ')}${rec.rejected.length > 3 ? '…' : ''}`);
     note.hidden = !notes.length;
     note.textContent = notes.join(' ');

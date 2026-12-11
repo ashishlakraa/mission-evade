@@ -157,7 +157,7 @@ export async function playMission(seed, { easing = true, lives = 3, llm = null }
     scoreRun(m, { outcome: w.outcome, time: w.time, detections: w.detections.length });
     if (!m.result) await learn(mem, run, llm);
   }
-  return { mission: m, runs };
+  return { mission: m, runs, mem };
 }
 
 async function main() {

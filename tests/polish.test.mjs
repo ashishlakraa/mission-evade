@@ -7,10 +7,81 @@ import { Grid } from '../js/grid.js';
 import { reinforcementDefs } from '../js/reinforce.js';
 import { freshMemory, recordRun } from '../js/memory.js';
 import { findPath } from '../js/astar.js';
-import { MAP, REINFORCE_RULES, REINFORCE_IDS } from '../js/config.js';
+import { MAP, REINFORCE_RULES, REINFORCE_IDS, PARAM_SPEC, GUARD_DEFS, paramsFor } from '../js/config.js';
+import { validateProposal, applyAdaptation, localProposal, fairnessLock, isHarder } from '../js/learner.js';
 
 const grid = new Grid(MAP);
 const fromStart = ([x, y]) => Math.hypot(x - grid.start.x, y - grid.start.y);
+const onDuty = GUARD_DEFS.map((d) => ({ id: d.id, reinforcement: false, reason: null, route: d.route }));
+const quickCatch = (n = 1) => ({ n, time: 6, outcome: 'caught', caughtBy: 'A', route: [[1, 1], [3, 1]], detections: [{ guard: 'A', x: 3, y: 1, t: 4 }], decoys: [], guards: onDuty });
+const easier = (a, b) => Object.keys(PARAM_SPEC).filter((k) => isHarder(k, b[k], a[k]));   // keys where b is easier than a
+
+// ---------------------------------------------------------------- item 4: the fairness lock always eases off
+
+test('fairness lock: under the lock, guards always get at least one step easier', () => {
+  const holdAll = (mem) => ({ params: { ...mem.params }, rationale: 'hold everything' });
+  const harderOnly = () => ({ params: { coneRange: 99, noticeTime: 0, chaseSpeed: 99 } });
+  for (const make of [() => ({}), () => null, holdAll, harderOnly]) {
+    const mem = freshMemory(grid);
+    const run = quickCatch();
+    recordRun(mem, grid, run);
+    assert.ok(fairnessLock(mem, run), 'a catch after 6 s locks');
+    const before = { ...mem.params };
+    const rec = applyAdaptation(mem, { raw: make(mem), source: 'test' }, grid, run);
+    assert.deepEqual(easier(before, mem.params), ['noticeTime'], 'time to spot eased by one step');
+    assert.equal(mem.params.noticeTime, Math.round((before.noticeTime + PARAM_SPEC.noticeTime.step) * 100) / 100);
+    assert.match(rec.eased, /time to spot 0\.65 → 0\.8 s/);
+    for (const k of Object.keys(PARAM_SPEC)) assert.ok(!isHarder(k, before[k], mem.params[k]), `${k} got harder`);
+    // Every guard runs easier, not just the team value.
+    for (const g of onDuty) assert.ok(paramsFor(mem.params, mem.guardTuning[g.id]).noticeTime > before.noticeTime);
+  }
+});
+
+test('fairness lock: if time to spot is already at its limit, vision range eases instead', () => {
+  const mem = freshMemory(grid);
+  mem.params.noticeTime = PARAM_SPEC.noticeTime.max;
+  const run = quickCatch();
+  recordRun(mem, grid, run);
+  const out = validateProposal(mem, {}, grid, run);
+  assert.equal(out.params.noticeTime, PARAM_SPEC.noticeTime.max);
+  assert.equal(out.params.coneRange, mem.params.coneRange - PARAM_SPEC.coneRange.step);
+  assert.match(out.eased, /vision range/);
+});
+
+test('fairness lock: no extra step when the learner already eased, or when every value is at its easiest', () => {
+  const mem = freshMemory(grid);
+  const run = quickCatch();
+  recordRun(mem, grid, run);
+  const out = validateProposal(mem, { params: { coneAngle: mem.params.coneAngle - PARAM_SPEC.coneAngle.step } }, grid, run);
+  assert.equal(out.eased, null);
+  assert.deepEqual(easier(mem.params, out.params), ['coneAngle']);
+
+  const easiest = freshMemory(grid);
+  for (const [k, s] of Object.entries(PARAM_SPEC)) easiest.params[k] = s.harder > 0 ? s.min : s.harder < 0 ? s.max : easiest.params[k];
+  recordRun(easiest, grid, run);
+  const out2 = validateProposal(easiest, {}, grid, run);
+  assert.equal(out2.eased, null);
+  assert.deepEqual(out2.params, easiest.params);
+});
+
+test('fairness lock: the local learner eases off too', () => {
+  const mem = freshMemory(grid);
+  const run = quickCatch();
+  recordRun(mem, grid, run);
+  const before = { ...mem.params };
+  applyAdaptation(mem, { raw: localProposal(mem, run, grid), source: 'local' }, grid, run);
+  assert.ok(easier(before, mem.params).length >= 1, 'at least one value eased');
+});
+
+test('fairness lock: without the lock nothing is eased automatically', () => {
+  const mem = freshMemory(grid);
+  const run = { ...quickCatch(), time: 40, outcome: 'escaped', caughtBy: null };
+  recordRun(mem, grid, run);
+  assert.equal(fairnessLock(mem, run), null);
+  const out = validateProposal(mem, {}, grid, run);
+  assert.equal(out.eased, null);
+  assert.deepEqual(out.params, mem.params);
+});
 
 // ---------------------------------------------------------------- item 3: first added guard further from the start
 

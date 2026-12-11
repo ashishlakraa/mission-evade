@@ -243,7 +243,7 @@ export async function proposeAdaptation(mem, run, grid, settings, opts = {}) {
 
 // Validate a proposal and write it into memory. Returns a record of what changed.
 export function applyAdaptation(mem, proposal, grid, run, opts = {}) {
-  const { params, guardTuning, watchPoints, rejected, lock, involved } = validateProposal(mem, proposal.raw, grid, run, opts);
+  const { params, guardTuning, watchPoints, rejected, lock, involved, eased } = validateProposal(mem, proposal.raw, grid, run, opts);
   const changes = [];
   for (const k of Object.keys(PARAM_SPEC)) {
     if (params[k] !== mem.params[k]) changes.push({ key: k, from: mem.params[k], to: params[k] });
@@ -275,7 +275,7 @@ export function applyAdaptation(mem, proposal, grid, run, opts = {}) {
     error: proposal.error || null,
     rationale: String(proposal.raw?.rationale || '').slice(0, 400),
     changes, guardChanges, watchChanges, rejected,
-    fairness: lock, involved: [...involved],
+    fairness: lock, eased, involved: [...involved],
   };
   mem.adaptations.push(record);
   if (mem.adaptations.length > 40) mem.adaptations.splice(0, mem.adaptations.length - 40);
@@ -304,6 +304,20 @@ export function validateProposal(mem, raw, grid, run = null, opts = {}) {
     if (bounded !== next) rejected.push(`${k}: ${fmt(next)} is outside ${s.min}–${s.max}, set to ${fmt(bounded)}`);
     if (lock && isHarder(k, cur, bounded)) { rejected.push(`${k}: kept at ${fmt(cur)}, fairness lock (${lock})`); continue; }
     params[k] = round2(bounded);
+  }
+
+  // Under the fairness lock the guards must actually get easier, not just hold: if no team
+  // value eased, ease one step ourselves (for the LLM and the local learner alike).
+  let eased = null;
+  if (lock && !Object.keys(PARAM_SPEC).some((k) => isHarder(k, params[k], mem.params[k]))) {
+    for (const k of EASE_ORDER) {
+      const s = PARAM_SPEC[k];
+      const next = round2(Math.min(s.max, Math.max(s.min, params[k] - s.harder * s.step)));
+      if (!isHarder(k, next, params[k])) continue;   // already as easy as it can be
+      eased = `${s.label.toLowerCase()} ${fmt(params[k])} → ${fmt(next)} ${s.unit}`;   // shown on the run card
+      params[k] = next;
+      break;
+    }
   }
 
   // Personal values, stored as offsets from the team values.
@@ -376,8 +390,12 @@ export function validateProposal(mem, raw, grid, run = null, opts = {}) {
     if (problem) { rejected.push(`watch point for ${g.id} at (${cell.x},${cell.y}): ${problem}`); continue; }
     watchPoints[g.id] = { x: cell.x, y: cell.y };
   }
-  return { params, guardTuning, watchPoints, rejected, lock, involved };
+  return { params, guardTuning, watchPoints, rejected, lock, involved, eased };
 }
+
+// Which value the fairness lock eases first: guards that notice later and see less far
+// help most against the quick catches that trigger the lock.
+const EASE_ORDER = ['noticeTime', 'coneRange', 'coneAngle', 'giveUpTime', 'chaseSpeed', 'patrolSpeed', 'hearingRange'];
 
 // Returns a reason string if a cell is not allowed as a watch point, else null.
 // others: the other guards' watch points. def: the guard ({route, reinforcement}), to check
