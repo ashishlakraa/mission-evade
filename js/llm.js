@@ -21,20 +21,27 @@ export function isConfigured(s) {
   return true;
 }
 
-export async function callLLM(settings, system, prompt, { timeoutMs = 45000 } = {}) {
+// Time limits. In the game the player waits on the run card, so a slow reply is dropped after
+// GAME_TIMEOUT_MS and the local learner adapts the guards instead (see proposeAdaptation).
+// Scripts that measure the LLM itself can allow longer.
+export const GAME_TIMEOUT_MS = 12000;
+export const SCRIPT_TIMEOUT_MS = 45000;
+export const MAX_TOKENS = 400;   // game replies are 195–324 tokens (scripts/a7-results.md, item 5)
+
+export async function callLLM(settings, system, prompt, { timeoutMs = SCRIPT_TIMEOUT_MS, maxTokens = MAX_TOKENS } = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   const t0 = performance.now();
   const model = settings.model || PROVIDERS[settings.provider]?.defaultModel || '';
   try {
-    let text;
+    let text, usage = null;
     if (settings.provider === 'huggingface') {
       const res = await fetch(HF_ROUTER_URL, {
         method: 'POST',
         signal: ctrl.signal,
         headers: { 'content-type': 'application/json', authorization: `Bearer ${settings.apiKey}` },
         body: JSON.stringify({
-          model, max_tokens: 800, temperature: 0.3,
+          model, max_tokens: maxTokens, temperature: 0.3,
           reasoning_effort: 'none',   // no reasoning output: it would use up the tokens before the answer
           messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }],
         }),
@@ -42,10 +49,11 @@ export async function callLLM(settings, system, prompt, { timeoutMs = 45000 } = 
       if (!res.ok) throw new Error(`Hugging Face returned ${res.status}: ${await shortBody(res)}`);
       const j = await res.json();
       text = j.choices?.[0]?.message?.content || '';
+      usage = { tokens: j.usage?.completion_tokens ?? null, finish: j.choices?.[0]?.finish_reason ?? null };
     } else {
       throw new Error('No LLM provider selected');
     }
-    return { text, ms: Math.round(performance.now() - t0), model };
+    return { text, ms: Math.round(performance.now() - t0), model, usage };
   } catch (e) {
     if (e.name === 'AbortError') throw new Error(`No reply within ${timeoutMs / 1000} s`);
     if (e instanceof TypeError) throw new Error('Network request blocked or failed (check the token or the connection)');

@@ -6,7 +6,9 @@
 //
 // --llm uses the LLM learner only (token in the HF_TOKEN environment variable). A failed call is
 // retried, never replaced by the local learner; if it keeps failing, that run teaches nothing
-// and is counted.
+// and is counted. Calls may take up to 45 s.
+// --llm --game behaves like the game instead: one call with the game's 12 s limit, and a slow or
+// failed call falls back to the local learner. It prints how long the player would wait.
 
 import { Grid } from '../js/grid.js';
 import { World } from '../js/world.js';
@@ -14,6 +16,7 @@ import { MAP, GUARD_DEFS, DECOYS_PER_RUN, levelRules } from '../js/config.js';
 import { reinforcementDefs } from '../js/reinforce.js';
 import { freshMemory, buildRunRecord, recordRun } from '../js/memory.js';
 import { proposeAdaptation, applyAdaptation, watchPointsFor, isHarder } from '../js/learner.js';
+import { GAME_TIMEOUT_MS, SCRIPT_TIMEOUT_MS } from '../js/llm.js';
 import { newMission, scoreRun, MISSION_RULES } from '../js/game.js';
 
 const grid = new Grid(MAP);
@@ -113,24 +116,41 @@ export class Bot {
 }
 
 const LLM_TRIES = 4;
-export const llmLog = { ms: [], ok: 0, retried: 0, gaveUp: 0, rejected: 0, locked: 0, lockedNone: 0, autoEased: 0, models: new Set(), errors: [] };
+export const llmLog = {
+  ms: [], ok: 0, retried: 0, gaveUp: 0, rejected: 0, locked: 0, lockedNone: 0, autoEased: 0, models: new Set(), errors: [],
+  waits: [], fallbacks: 0,   // --game: what the player waits on the run card, and how often the local learner stepped in
+};
+
+function noteLock(rec) {
+  if (!rec.fairness) return;
+  llmLog.locked++;
+  // Under the lock, did any team value get easier?
+  if (!rec.changes.some((c) => isHarder(c.key, c.to, c.from))) llmLog.lockedNone++;
+  if (rec.eased) llmLog.autoEased++;
+}
 
 async function learn(mem, run, llm) {
   if (!llm) { applyAdaptation(mem, await proposeAdaptation(mem, run, grid, { provider: 'local' }, {}), grid, run, {}); return; }
+  if (llm.game) {
+    // As in the game: one call with the game's time limit; a slow or failed call falls back to the local learner.
+    const t0 = performance.now();
+    const p = await proposeAdaptation(mem, run, grid, llm, {}, { timeoutMs: GAME_TIMEOUT_MS });
+    llmLog.waits.push(Math.round(performance.now() - t0));
+    const rec = applyAdaptation(mem, p, grid, run, {});
+    if (p.source === 'local') { llmLog.fallbacks++; llmLog.errors.push(p.error); } else { llmLog.ok++; llmLog.ms.push(p.ms); llmLog.models.add(p.model); }
+    llmLog.rejected += rec.rejected?.length || 0;
+    noteLock(rec);
+    return;
+  }
   for (let t = 0; t < LLM_TRIES; t++) {
-    const p = await proposeAdaptation(mem, run, grid, llm, {});
+    const p = await proposeAdaptation(mem, run, grid, llm, {}, { timeoutMs: SCRIPT_TIMEOUT_MS });
     if (p.source !== 'local') {
       const rec = applyAdaptation(mem, p, grid, run, {});
       llmLog.ok++;
       llmLog.ms.push(p.ms);
       llmLog.models.add(p.model);
       llmLog.rejected += rec.rejected?.length || 0;
-      if (rec.fairness) {
-        llmLog.locked++;
-        // Under the lock, did any team value get easier?
-        if (!rec.changes.some((c) => isHarder(c.key, c.to, c.from))) llmLog.lockedNone++;
-        if (rec.eased) llmLog.autoEased++;
-      }
+      noteLock(rec);
       return;
     }
     llmLog.retried++;
@@ -170,7 +190,9 @@ async function main() {
   const easing = !process.argv.includes('--no-easing');
   // Many lives, so that every mission reaches the last levels and they are measured too.
   const by = new Map();
-  const llm = process.argv.includes('--llm') ? { provider: 'huggingface', apiKey: process.env.HF_TOKEN || '', model: process.env.HF_MODEL || '' } : null;
+  const llm = process.argv.includes('--llm')
+    ? { provider: 'huggingface', apiKey: process.env.HF_TOKEN || '', model: process.env.HF_MODEL || '', game: process.argv.includes('--game') }
+    : null;
   if (llm && !llm.apiKey) throw new Error('--llm needs a token in HF_TOKEN');
   let won3 = 0;
   const missions = [];
@@ -201,6 +223,11 @@ async function main() {
     console.log(`LLM: ${[...llmLog.models].join(', ')}; ${llmLog.ok} adaptations, ${llmLog.retried} failed calls, ${llmLog.gaveUp} runs without an answer; `
       + `median ${s[s.length >> 1]} ms, slowest ${s.at(-1)} ms; safety checks adjusted ${llmLog.rejected} suggestions; fairness lock ${llmLog.locked} times, `
       + `${llmLog.lockedNone} of them with no team value eased, ${llmLog.autoEased} eased automatically`);
+    if (llm.game) {
+      const w = llmLog.waits.sort((a, b) => a - b);
+      console.log(`Wait on the run card (game limit ${GAME_TIMEOUT_MS / 1000} s): median ${w[w.length >> 1]} ms, slowest ${w.at(-1)} ms, `
+        + `over 12 s: ${w.filter((x) => x > 12500).length}; local learner stepped in ${llmLog.fallbacks} of ${w.length} times`);
+    }
     if (llmLog.errors.length) console.log('errors:', [...new Set(llmLog.errors)].slice(0, 3));
   }
 }

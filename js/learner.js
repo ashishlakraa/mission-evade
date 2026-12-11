@@ -25,7 +25,7 @@
 import { PARAM_SPEC, GUARD_DEFS, WATCH_RULES, PLAYER_SPEED, GUARD_TUNING, FAIRNESS, paramsFor } from './config.js';
 import { findPath } from './astar.js';
 import { postProblem } from './reinforce.js';
-import { callLLM, extractJson, isConfigured, PROVIDERS } from './llm.js';
+import { callLLM, extractJson, isConfigured, PROVIDERS, GAME_TIMEOUT_MS } from './llm.js';
 
 // Options set by the admin (see gameconfig.js).
 const DEFAULT_TUNING = { perGuard: true, maxOffsetSteps: GUARD_TUNING.maxOffsetSteps };
@@ -222,20 +222,26 @@ export function localProposal(mem, run, grid, opts = {}) {
 
 // ---------- the step that runs after every run ----------
 
-export async function proposeAdaptation(mem, run, grid, settings, opts = {}) {
+// timeoutMs: how long the player may wait for the LLM. A slower reply is dropped and the
+// local learner adapts the guards instead, so the next run never waits longer than this.
+export async function proposeAdaptation(mem, run, grid, settings, opts = {}, { timeoutMs = GAME_TIMEOUT_MS } = {}) {
   if (!isConfigured(settings)) {
     const why = settings.provider === 'local' ? null : 'LLM not set up (missing access token)';
     return { raw: localProposal(mem, run, grid, opts), source: 'local', error: why };
   }
   const { system, prompt } = buildPrompt(mem, run, grid, opts);
   try {
-    const { text, ms, model } = await callLLM(settings, system, prompt);
+    const { text, ms, model } = await callLLM(settings, system, prompt, { timeoutMs });
     const raw = extractJson(text);
     return { raw, source: settings.provider, model, ms, prompt };
   } catch (e) {
+    const what = /^No reply within/.test(e.message)
+      ? `The AI model did not answer within ${Math.round(timeoutMs / 1000)} s`
+      : `The AI model (${PROVIDERS[settings.provider].label}) failed: ${e.message}`;
     return {
       raw: localProposal(mem, run, grid, opts), source: 'local',
-      error: `${PROVIDERS[settings.provider].label} failed: ${e.message}. Used the local learner instead.`,
+      error: `${what}, so the local learner adapted the guards this time.`,
+      timedOut: /^No reply within/.test(e.message),
       prompt,
     };
   }

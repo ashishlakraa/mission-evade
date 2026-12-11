@@ -8,7 +8,8 @@ import { reinforcementDefs } from '../js/reinforce.js';
 import { freshMemory, recordRun } from '../js/memory.js';
 import { findPath } from '../js/astar.js';
 import { MAP, REINFORCE_RULES, REINFORCE_IDS, PARAM_SPEC, GUARD_DEFS, paramsFor } from '../js/config.js';
-import { validateProposal, applyAdaptation, localProposal, fairnessLock, isHarder } from '../js/learner.js';
+import { validateProposal, applyAdaptation, localProposal, fairnessLock, isHarder, proposeAdaptation } from '../js/learner.js';
+import { GAME_TIMEOUT_MS, MAX_TOKENS } from '../js/llm.js';
 import { Game, State, newMission, scoreRun, leavingCostsLife } from '../js/game.js';
 
 const grid = new Grid(MAP);
@@ -16,6 +17,57 @@ const fromStart = ([x, y]) => Math.hypot(x - grid.start.x, y - grid.start.y);
 const onDuty = GUARD_DEFS.map((d) => ({ id: d.id, reinforcement: false, reason: null, route: d.route }));
 const quickCatch = (n = 1) => ({ n, time: 6, outcome: 'caught', caughtBy: 'A', route: [[1, 1], [3, 1]], detections: [{ guard: 'A', x: 3, y: 1, t: 4 }], decoys: [], guards: onDuty });
 const easier = (a, b) => Object.keys(PARAM_SPEC).filter((k) => isHarder(k, b[k], a[k]));   // keys where b is easier than a
+
+// ---------------------------------------------------------------- item 5: shorter wait between runs
+
+// A fake network: `reply` decides what the LLM endpoint does with each request.
+async function withFetch(reply, fn) {
+  const real = globalThis.fetch;
+  const sent = [];
+  globalThis.fetch = (url, init) => { sent.push(JSON.parse(init.body)); return reply(init); };
+  try { return await fn(sent); } finally { globalThis.fetch = real; }
+}
+const hang = (init) => new Promise((_, no) => init.signal.addEventListener('abort', () => no(Object.assign(new Error('aborted'), { name: 'AbortError' }))));
+const llmSettings = { provider: 'huggingface', apiKey: 'test-token', model: '' };
+
+test('LLM wait: the game waits at most GAME_TIMEOUT_MS (12 s), then the local learner adapts the guards', async () => {
+  assert.equal(GAME_TIMEOUT_MS, 12000);
+  const mem = freshMemory(grid);
+  const run = quickCatch();
+  recordRun(mem, grid, run);
+  await withFetch(hang, async () => {
+    const t0 = performance.now();
+    const p = await proposeAdaptation(mem, run, grid, llmSettings, {}, { timeoutMs: 60 });
+    assert.ok(performance.now() - t0 < 1000, 'gave up at the time limit');
+    assert.equal(p.source, 'local');
+    assert.equal(p.timedOut, true);
+    assert.match(p.error, /^The AI model did not answer within 0 s, so the local learner adapted the guards this time\.$/);
+    assert.ok(p.raw && typeof p.raw === 'object', 'the local learner still made a proposal');
+    const rec = applyAdaptation(mem, p, grid, run);
+    assert.equal(rec.source, 'local');
+    assert.match(rec.error, /local learner adapted the guards/);
+  });
+});
+
+test('LLM wait: requests ask for at most 400 tokens and use the game limit by default', async () => {
+  assert.equal(MAX_TOKENS, 400);
+  const mem = freshMemory(grid);
+  const run = quickCatch();
+  recordRun(mem, grid, run);
+  const ok = () => Promise.resolve({ ok: true, json: async () => ({ choices: [{ message: { content: '{"params":{},"rationale":"hold"}' }, finish_reason: 'stop' }], usage: { completion_tokens: 12 } }) });
+  await withFetch(ok, async (sent) => {
+    const p = await proposeAdaptation(mem, run, grid, llmSettings, {});
+    assert.equal(p.source, 'huggingface');
+    assert.equal(sent[0].max_tokens, 400);
+    assert.equal(sent[0].reasoning_effort, 'none');
+  });
+  // Any other failure reads well too.
+  const broken = () => Promise.resolve({ ok: false, status: 503, text: async () => 'busy' });
+  await withFetch(broken, async () => {
+    const p = await proposeAdaptation(mem, run, grid, llmSettings, {});
+    assert.match(p.error, /^The AI model \(Open model \(Hugging Face\)\) failed: Hugging Face returned 503: busy, so the local learner adapted the guards this time\.$/);
+  });
+});
 
 // ---------------------------------------------------------------- item 6: warn before a reload costs a life
 
