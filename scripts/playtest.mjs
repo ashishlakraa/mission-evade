@@ -12,6 +12,7 @@
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { STORAGE_PREFIX } from '../js/config.js';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; };
@@ -30,6 +31,7 @@ const browser = await pw[ENGINE].launch({ headless: !args.includes('--headed'), 
 
 async function open(name, ctxOpts = {}, { init, route, goto = true, allow = [] } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 }, ...ctxOpts });
+  await ctx.addInitScript(`window.__KP = ${JSON.stringify(STORAGE_PREFIX)};`);   // the game's saved-data prefix
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   const errors = [];
@@ -49,7 +51,7 @@ async function load(page) {
 const LLM = process.env.HF_TOKEN ? { provider: 'huggingface', apiKey: process.env.HF_TOKEN, model: process.env.HF_MODEL || '' } : null;
 async function useLlm(page) {
   if (!LLM) return;
-  await page.evaluate((s) => localStorage.setItem('mission-evade:llm:v1', JSON.stringify(s)), LLM);
+  await page.evaluate((s) => localStorage.setItem(`${window.__KP}:llm:v1`, JSON.stringify(s)), LLM);
   await load(page);
 }
 // What the learner did after each run.
@@ -200,7 +202,7 @@ const scenarios = {
       await page.waitForTimeout(300);
     }
     r.hintsSeen = [...hints];
-    r.hintsAfterFirstRun = await page.evaluate(() => JSON.parse(localStorage.getItem('mission-evade:prefs:v1')).hintsDone);
+    r.hintsAfterFirstRun = await page.evaluate(() => JSON.parse(localStorage.getItem(`${window.__KP}:prefs:v1`)).hintsDone);
     r.sounds = await page.evaluate(() => missionEvade.sound.played);
     r.learner = await learnLog(page);
     r.webAudio = await page.evaluate(() => typeof (window.AudioContext || window.webkitAudioContext) === 'function');   // Playwright's WebKit on Windows has none
@@ -225,7 +227,7 @@ const scenarios = {
   async S2(r) {
     const T = await open('S2');
     const { page } = T;
-    await page.evaluate(() => localStorage.setItem('mission-evade:prefs:v1', JSON.stringify({ briefed: true, hintsDone: true })));
+    await page.evaluate(() => localStorage.setItem(`${window.__KP}:prefs:v1`, JSON.stringify({ briefed: true, hintsDone: true })));
     await load(page);
     await useLlm(page);
     await sampleFrames(page);
@@ -294,8 +296,8 @@ const scenarios = {
     const T = await open('S3');
     const { page } = T;
     await page.evaluate(() => {
-      localStorage.setItem('mission-evade:admin:v1', JSON.stringify({ lives: 9 }));
-      localStorage.setItem('mission-evade:prefs:v1', JSON.stringify({ briefed: true, hintsDone: true }));
+      localStorage.setItem(`${window.__KP}:admin:v1`, JSON.stringify({ lives: 9 }));
+      localStorage.setItem(`${window.__KP}:prefs:v1`, JSON.stringify({ briefed: true, hintsDone: true }));
     });
     await load(page);
     await useLlm(page);
@@ -345,7 +347,7 @@ const scenarios = {
     const T = await open('S4');
     const { page } = T;
     const c = (r.checks = {});
-    await page.evaluate(() => localStorage.setItem('mission-evade:prefs:v1', JSON.stringify({ briefed: true, hintsDone: true })));
+    await page.evaluate(() => localStorage.setItem(`${window.__KP}:prefs:v1`, JSON.stringify({ briefed: true, hintsDone: true })));
     await load(page);
     await page.keyboard.press('Enter');
     await page.waitForTimeout(500);
@@ -371,7 +373,7 @@ const scenarios = {
     await page.waitForTimeout(150);
     c['resumes'] = (await state(page)).s === 'PLAYING';
     await page.keyboard.press('m');
-    c['M mutes and it is remembered'] = await page.evaluate(() => JSON.parse(localStorage.getItem('mission-evade:prefs:v1')).muted === true);
+    c['M mutes and it is remembered'] = await page.evaluate(() => JSON.parse(localStorage.getItem(`${window.__KP}:prefs:v1`)).muted === true);
     await page.keyboard.press('m');
 
     const lost = await page.evaluate(async () => {
@@ -401,7 +403,7 @@ const scenarios = {
     const bad = ['{', 'null', '[]', '"x"', '123', '{"version":1}', '{"volume":"loud","muted":"yes","dev":1}', '{"version":1,"level":99,"levels":5,"lives":-3}'];
     r.corruption = {};
     for (const v of bad) {
-      const keys = await page.evaluate(() => ['mission-evade:memory:facility-02:v1', 'mission-evade:mission:facility-02:v1', 'mission-evade:prefs:v1', 'mission-evade:llm:v1', 'mission-evade:admin:v1']);
+      const keys = await page.evaluate(() => [`${window.__KP}:memory:facility-02:v1`, `${window.__KP}:mission:facility-02:v1`, `${window.__KP}:prefs:v1`, `${window.__KP}:llm:v1`, `${window.__KP}:admin:v1`]);
       await page.evaluate(([ks, x]) => ks.forEach((k) => localStorage.setItem(k, x)), [keys, v]);
       const before = T.errors.length;
       try { await load(page); await page.evaluate(() => missionEvade.newMission()); await page.waitForTimeout(250); r.corruption[v] = (await state(page)).s; }
