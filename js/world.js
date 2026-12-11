@@ -17,13 +17,15 @@ export class World {
    * @param {number[]} [o.heat]      memory heat map, used to aim watch points
    * @param {number} [o.decoys]      decoys the player gets this run
    * @param {object} [o.reinforcementEase] difficulty easing for reinforcements, in PARAM_SPEC steps
+   * @param {object} [o.allGuardsEase]     difficulty easing for every guard, in PARAM_SPEC steps
    */
-  constructor({ grid, params, guardDefs, watchPoints = {}, guardTuning = {}, heat = null, decoys = DECOYS_PER_RUN, reinforcementEase = {} }) {
+  constructor({ grid, params, guardDefs, watchPoints = {}, guardTuning = {}, heat = null, decoys = DECOYS_PER_RUN, reinforcementEase = {}, allGuardsEase = {} }) {
     this.grid = grid;
     this.params = { ...params };
     this.guardTuning = guardTuning || {};
     this.reinforcements = new Set(guardDefs.filter((d) => d.reinforcement).map((d) => d.id));
-    this.ease = Object.fromEntries(Object.entries(reinforcementEase).map(([k, steps]) => [k, steps * PARAM_SPEC[k].step]));
+    this.ease = toValues(reinforcementEase);
+    this.easeAll = toValues(allGuardsEase);
     this.time = 0;
     this.outcome = null;      // null | 'escaped' | 'caught'
     this.caughtBy = null;
@@ -47,11 +49,13 @@ export class World {
   }
 
   addGuard(def) { this.guards.push(new Guard(def, this)); }
-  // The parameters one guard runs with: the team values plus its learned offsets.
-  // Reinforcements on the last levels are also eased (config.js, LEVEL_TUNING).
+  // The parameters one guard runs with: the team values plus its learned offsets, then the
+  // level's easing (config.js, LEVEL_TUNING). Easing is applied here only, never saved, so the
+  // learner keeps tuning the underlying team values.
   paramsFor(id) {
-    const own = paramsFor(this.params, this.guardTuning[id]);
-    return this.reinforcements.has(id) ? paramsFor(own, this.ease) : own;
+    let p = paramsFor(this.params, this.guardTuning[id]);
+    if (this.reinforcements.has(id)) p = paramsFor(p, this.ease);
+    return paramsFor(p, this.easeAll);
   }
   removeStressGuards() { this.guards = this.guards.filter((g) => !g.stress); }
 
@@ -189,6 +193,9 @@ export class World {
 }
 
 const round1 = (v) => Math.round(v * 10) / 10;
+
+// Easing in PARAM_SPEC steps → offsets in parameter units.
+const toValues = (steps) => Object.fromEntries(Object.entries(steps || {}).map(([k, n]) => [k, n * PARAM_SPEC[k].step]));
 
 // Validate learned watch points against the map and give each a facing,
 // aimed at where the player has walked most near that point.

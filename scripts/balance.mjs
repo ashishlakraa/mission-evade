@@ -142,11 +142,11 @@ export async function playMission(seed, { easing = true, lives = 3, llm = null }
   const runs = [];
   while (!m.result && runs.length < 40) {
     const defs = [...GUARD_DEFS, ...reinforcementDefs(grid, mem, m.level - 1)];
-    const rules = easing ? levelRules(m.level) : { bonusDecoys: 0, reinforcementEase: {} };
+    const rules = easing ? levelRules(m.level) : { bonusDecoys: 0, reinforcementEase: {}, allGuardsEase: {} };
     const w = new World({
       grid, params: mem.params, guardDefs: defs, heat: mem.heat, guardTuning: mem.guardTuning,
       watchPoints: watchPointsFor(grid, defs, mem.watchPoints),
-      decoys: DECOYS_PER_RUN + rules.bonusDecoys, reinforcementEase: rules.reinforcementEase,
+      decoys: DECOYS_PER_RUN + rules.bonusDecoys, reinforcementEase: rules.reinforcementEase, allGuardsEase: rules.allGuardsEase,
     });
     const bot = new Bot(rand, 0.35 + rand() * 0.5);
     while (!w.outcome && w.time < MAX_TIME) w.step(STEP, bot.input(w, STEP));

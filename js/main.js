@@ -159,7 +159,7 @@ function newWorld() {
   const level = levelRules(game.inProgress ? game.mission.level : 1);
   const w = new World({
     grid, params: mem.params, guardDefs, heat: mem.heat, decoys: cfg.decoys ? cfg.decoys + level.bonusDecoys : 0,
-    reinforcementEase: level.reinforcementEase,
+    reinforcementEase: level.reinforcementEase, allGuardsEase: level.allGuardsEase,
     watchPoints: watchPointsFor(grid, guardDefs, mem.watchPoints),
     guardTuning: cfg.perGuardTuning ? mem.guardTuning : {},
   });
