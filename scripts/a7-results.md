@@ -12,7 +12,7 @@ Scenario runs: `node scripts/playtest.mjs S1 S2` (S1 = first-timer who follows o
 | Tests | `npm test` | 74 / 74 pass |
 | Balance, easing on | `node scripts/balance.mjs 100` | see table below; missions won with 3 lives: 10 / 100 |
 | Balance, easing off | `node scripts/balance.mjs 100 --no-easing` | see table below; missions won with 3 lives: 5 / 100 |
-| LLM sample | `node scripts/balance.mjs 20 --llm` | not run: no `HF_TOKEN` in the environment |
+| LLM sample | `node scripts/balance.mjs 20 --llm` | not run here (no token yet); taken later on `844150b`, after items 1–3 and before item 4: median reply 1.7 s, slowest 6.0 s, 155 replies, 0 failed; fairness lock 63 times (see item 4) |
 | First-timer (S1) | `node scripts/playtest.mjs S1` | 3 runs, all caught on level 1 (15.3 s, 9.4 s, 11.3 s); 0 errors |
 | Rusher (S2) | `node scripts/playtest.mjs S2` | escaped level 1 in 5.8 s, then caught on level 2 in 2.9 s, 1.9 s, 2.5 s; 0 errors |
 
@@ -101,5 +101,52 @@ The bot cannot measure item 2 either: it already escapes level 1 about 92% of th
 Level 5 reaches the target (about 25% or more). Levels 3 and 4 are 1–2 points lower, within the run-to-run noise; the level 1 easing seems to cost level 3 about 2 points (without it: level 3 44%, level 5 29%), probably because more level 1 escapes make the learner tighten the guards sooner. With 100 missions: level 1 92%, level 2 69%, level 3 39%, level 4 26%, level 5 22%; won 15 / 100.
 
 Tests: 77 / 77. New: "level 1 eases every guard; level 2 does not", "easing is never saved", "level 5 eases every guard, and its reinforcements more than level 4"; the existing easing test now also checks every guard and that no value ever gets harder.
+
+## Item 4: ease off after quick or repeated catches
+
+Change: in `validateProposal` (`js/learner.js`), if the fairness lock is on and no team value got easier, the game eases one step itself: time to spot +1 step; if that is at its limit, vision range −1 step, then vision angle, chase give-up time, chase speed, patrol speed, hearing range. It applies to the LLM and the local learner. The step is stored on the adaptation record (`eased`) and shown on the run card ("the guards were made easier (eased automatically: time to spot 0.65 → 0.8 s)") and in /admin.
+
+LLM learner (`Qwen/Qwen3.5-9B:cheapest`, `node scripts/balance.mjs 20 --llm`; before = commit `844150b`):
+
+| | Before | After |
+|---|---|---|
+| LLM replies | 155 (0 failed) | 183 (0 failed) |
+| Fairness lock on | 63 | 95 |
+| ...where no team value got easier | **58 (92%)** | **0** |
+| ...eased automatically | 0 | 78 |
+| Reply time, median / slowest | 1.7 s / 6.0 s | 1.6 s / 7.9 s |
+
+The LLM almost never eases off by itself under the lock (in Assignment 6: 7 of 19 cases held every value; here 58 of 63). Escape rates in these 20-mission samples are too noisy to compare (before: level 5 55% of 33 runs; after: 39% of 36 runs).
+
+Local learner (bot, 100 missions, 959 adaptations each; scratch script reading each mission's adaptation records):
+
+| | Before (`844150b`) | After |
+|---|---|---|
+| Fairness lock on | 530 | 522 |
+| ...where no team value got easier | **98 (18%)** | **0** |
+| ...eased automatically | 0 | 108 |
+| Escape rate, all levels / level 5 | 41% / 22% | 42% / 22% |
+
+Balance after item 4 (`node scripts/balance.mjs 200`): level 1 92%, level 2 68%, level 3 42%, level 4 29%, level 5 27%; missions won with 3 lives 38 / 200 (after items 1–2: 36 / 200).
+
+`scripts/balance.mjs --llm` now also prints how often the lock fired with no team value eased, and how often the game eased automatically.
+
+Tests: 82 / 82. New: "under the lock, guards always get at least one step easier" (empty reply, null reply, a reply that holds every value, a reply that only asks for harder values), "if time to spot is at its limit, vision range eases instead", "no extra step when the learner already eased, or every value is at its easiest", "the local learner eases off too", "without the lock nothing is eased automatically". The existing fuzz test ("random LLM replies never break the rules") still passes.
+
+## Item 6: warn before a reload costs a life
+
+Change: a `beforeunload` handler in `js/main.js` asks the browser's standard "Leave this page?" prompt only while a run that would cost a life is open (`leavingCostsLife` in `js/game.js`: playing or paused, a mission in progress, the run not yet scored). The rule itself is unchanged.
+
+Browser check (Playwright driving real Chromium 153 and Firefox 159 with real clicks and key presses; a person should still try it once):
+
+| Screen | Chromium | Firefox |
+|---|---|---|
+| Menu | no prompt, reloads | no prompt, reloads |
+| During a run | **prompt**, page stays | **prompt**, page stays |
+| Paused | **prompt**, page stays | **prompt**, page stays |
+| Run result | no prompt, reloads | no prompt, reloads |
+| Mission end | no prompt, reloads | no prompt, reloads |
+
+No page errors in either browser. Tests: 83 / 83 (new: "reload warning: only while a run of a mission in progress is open"); the existing reload tests still pass.
 
 Tooling fix before the baseline: `scripts/playtest.mjs` still used the old fixed storage keys after `STORAGE_PREFIX` was added in `9a3748f`; it now uses the game's prefix.

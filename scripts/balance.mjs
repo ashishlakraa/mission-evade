@@ -13,7 +13,7 @@ import { World } from '../js/world.js';
 import { MAP, GUARD_DEFS, DECOYS_PER_RUN, levelRules } from '../js/config.js';
 import { reinforcementDefs } from '../js/reinforce.js';
 import { freshMemory, buildRunRecord, recordRun } from '../js/memory.js';
-import { proposeAdaptation, applyAdaptation, watchPointsFor } from '../js/learner.js';
+import { proposeAdaptation, applyAdaptation, watchPointsFor, isHarder } from '../js/learner.js';
 import { newMission, scoreRun, MISSION_RULES } from '../js/game.js';
 
 const grid = new Grid(MAP);
@@ -113,7 +113,7 @@ export class Bot {
 }
 
 const LLM_TRIES = 4;
-export const llmLog = { ms: [], ok: 0, retried: 0, gaveUp: 0, rejected: 0, locked: 0, models: new Set(), errors: [] };
+export const llmLog = { ms: [], ok: 0, retried: 0, gaveUp: 0, rejected: 0, locked: 0, lockedNone: 0, autoEased: 0, models: new Set(), errors: [] };
 
 async function learn(mem, run, llm) {
   if (!llm) { applyAdaptation(mem, await proposeAdaptation(mem, run, grid, { provider: 'local' }, {}), grid, run, {}); return; }
@@ -125,7 +125,12 @@ async function learn(mem, run, llm) {
       llmLog.ms.push(p.ms);
       llmLog.models.add(p.model);
       llmLog.rejected += rec.rejected?.length || 0;
-      if (rec.fairness) llmLog.locked++;
+      if (rec.fairness) {
+        llmLog.locked++;
+        // Under the lock, did any team value get easier?
+        if (!rec.changes.some((c) => isHarder(c.key, c.to, c.from))) llmLog.lockedNone++;
+        if (rec.eased) llmLog.autoEased++;
+      }
       return;
     }
     llmLog.retried++;
@@ -194,7 +199,8 @@ async function main() {
   if (llm) {
     const s = llmLog.ms.sort((a, b) => a - b);
     console.log(`LLM: ${[...llmLog.models].join(', ')}; ${llmLog.ok} adaptations, ${llmLog.retried} failed calls, ${llmLog.gaveUp} runs without an answer; `
-      + `median ${s[s.length >> 1]} ms, slowest ${s.at(-1)} ms; safety checks adjusted ${llmLog.rejected} suggestions; fairness lock ${llmLog.locked} times`);
+      + `median ${s[s.length >> 1]} ms, slowest ${s.at(-1)} ms; safety checks adjusted ${llmLog.rejected} suggestions; fairness lock ${llmLog.locked} times, `
+      + `${llmLog.lockedNone} of them with no team value eased, ${llmLog.autoEased} eased automatically`);
     if (llmLog.errors.length) console.log('errors:', [...new Set(llmLog.errors)].slice(0, 3));
   }
 }
