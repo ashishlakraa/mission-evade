@@ -28,4 +28,24 @@ Bot escape rate per level (100 missions, 9 lives each, local learner):
 
 "Missions won with 3 lives" counts the 9-life missions that were won with at most 2 catches.
 
+## Item 3: post the first added guard further from the start
+
+Change: `REINFORCE_RULES.minFromStart` 5 → 8 cells (`js/config.js`).
+
+Choosing the value (rusher S2 in the browser, level 2 catch times; headless check of how many posts fit):
+
+| minFromStart | S2 level 2 catches | Reinforcements that fit (of 4) |
+|---|---|---|
+| 5 (before) | 2.9 s, 1.9 s, 2.5 s | 4 |
+| 7 | 3.3 s, 2.3 s, 2.4 s | 4 |
+| **8 (chosen)** | **3.1 s, 3.1 s, 3.1 s** | 4 |
+| 9 | 3.1 s, 3.1 s, 3.1 s | 4 |
+| 10 | not run | 3 |
+
+8 is the smallest value where no level 2 catch comes within 3 s. The gain is small: the added guard still stands on the shortest path, which the rusher repeats on purpose, so the rusher is still caught there. That part is intended (a repeated route gets blocked); the guard is now further from the start.
+
+Tests: 75 / 75 (new: "every post is at least minFromStart from the start"; the existing "posted where the player was caught" test now uses a catch at (9,4), because (8,4) is only 7.6 cells from the start).
+
+Balance after item 3 (`node scripts/balance.mjs 100`): level 1 93%, level 2 71%, level 3 47%, level 4 27%, level 5 16%; missions won with 3 lives 10 / 100. No real change from the baseline (74%, 48%, 25%, 17%).
+
 Tooling fix before the baseline: `scripts/playtest.mjs` still used the old fixed storage keys after `STORAGE_PREFIX` was added in `9a3748f`; it now uses the game's prefix.

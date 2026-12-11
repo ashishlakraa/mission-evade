@@ -6,7 +6,7 @@
     "test": "tests"
   },
   "scripts": {
-    "test": "node --test tests/core.test.mjs tests/game.test.mjs tests/fairness.test.mjs tests/release.test.mjs",
+    "test": "node --test tests/core.test.mjs tests/game.test.mjs tests/fairness.test.mjs tests/release.test.mjs tests/polish.test.mjs",
     "start": "node scripts/serve.mjs 8000",
     "assets": "node scripts/build-assets.mjs",
     "balance": "node scripts/balance.mjs 100"

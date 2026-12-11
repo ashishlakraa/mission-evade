@@ -37,7 +37,9 @@ export const GUARD_DEFS = [
 // player was caught or spotted before (see js/reinforce.js).
 export const REINFORCE_IDS = ['C', 'D', 'E', 'F'];
 export const REINFORCE_RULES = {
-  minFromStart: 5,  // cells (euclidean) from the player start
+  minFromStart: 8,  // cells (euclidean) from the player start. 8 is the smallest value at which a
+                    // player who rushes the shortest path is not caught on level 2 within 3 s
+                    // (scripts/a7-results.md); at 10 the map no longer fits four reinforcements
   exitZone: 5,      // the exit approach (cells within this many steps of the exit) stays clear:
                     // reinforcements may not stand in it or see into it, so they never seal the exit
   minApart: 3,      // from every other guard's post
